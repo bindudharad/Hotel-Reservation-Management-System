@@ -1,0 +1,33 @@
+erDiagram
+    RoomType ||--o{ Room : "classifies (1:N)"
+    Room ||--o{ Reservation : "assigned_to (1:N)"
+    Customer ||--o{ Reservation : "makes (1:N)"
+
+    RoomType {
+        INT type_id PK "AUTO_INCREMENT"
+        VARCHAR(50) type_name UK "NOT NULL"
+        DECIMAL(10_2) price_per_night "NOT NULL, CHECK > 0"
+    }
+
+    Room {
+        INT room_no PK "Room Number"
+        INT type_id FK "NOT NULL -> RoomType.type_id"
+        INT floor "NOT NULL, CHECK >= 0"
+        ENUM status "Available | Occupied | Maintenance"
+    }
+
+    Customer {
+        INT customer_id PK "AUTO_INCREMENT"
+        VARCHAR(100) name "NOT NULL"
+        VARCHAR(15) phone UK "NOT NULL"
+        VARCHAR(100) email UK "NOT NULL"
+    }
+
+    Reservation {
+        INT res_id PK "AUTO_INCREMENT"
+        INT customer_id FK "NOT NULL -> Customer.customer_id"
+        INT room_no FK "NOT NULL -> Room.room_no"
+        DATE check_in "NOT NULL"
+        DATE check_out "NOT NULL, CHECK(check_out > check_in)"
+        ENUM status "Confirmed | CheckedIn | CheckedOut | Cancelled"
+    }

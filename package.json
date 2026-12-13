@@ -1,0 +1,12 @@
+{
+  "name": "hotel-reservation-management-system",
+  "version": "1.0.0",
+  "description": "Hotel Reservation Management System - HCL SQL Training Mini Project (SIT AI & DS B1 Team 3)",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "test": "node --test tests/validators.test.js tests/api.test.js",
+    "db:setup": "node database/run_all_queries.js --setup",
+    "db:queries": "node database/run_all_queries.js"
+  }
+}
