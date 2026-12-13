@@ -175,7 +175,11 @@
     animateCounter(document.getElementById('kpiMaintRooms'), data.maintenance_rooms ?? 0);
     animateCounter(document.getElementById('kpiCustomers'), data.total_customers ?? 0);
     animateCounter(document.getElementById('kpiReservations'), data.total_reservations ?? 0);
-    animateCounter(document.getElementById('kpiRevenue'), data.total_revenue, true);
+    animateCounter(document.getElementById('kpiRevenue'), data.realized_revenue ?? data.total_revenue, true);
+    const occSub = document.getElementById('kpiOccupancySub');
+    if (occSub) occSub.textContent = `Occupancy: ${data.occupancy_rate ?? 0}% (${data.operational_rooms ?? 0} operational)`;
+    const revSub = document.getElementById('kpiRevenueSub');
+    if (revSub) revSub.textContent = `Confirmed: ${fmtCurrency(data.confirmed_booking_value)} | Total: ${fmtCurrency(data.total_booking_value)}`;
     renderDashboardCharts(data);
 
     const recBody = document.getElementById('recentReservationsBody');
@@ -214,7 +218,9 @@
           (r) => `<tr>
             <td>${escapeHtml(r.type_name)}</td>
             <td>${r.total_reservations}</td>
-            <td><strong>${fmtCurrency(r.revenue)}</strong></td>
+            <td><strong>${fmtCurrency(r.realized_revenue ?? r.revenue)}</strong></td>
+            <td>${fmtCurrency(r.confirmed_booking_value)}</td>
+            <td>${fmtCurrency(r.total_booking_value ?? r.revenue)}</td>
           </tr>`
         )
         .join('');
@@ -478,7 +484,7 @@
     const rep = await HotelAPI.getReports();
     document.getElementById('repRoomTypeBody').innerHTML = rep.room_type_report
       .map(
-        (r) => `<tr><td>${escapeHtml(r.type_name)}</td><td>${fmtCurrency(r.price_per_night)}</td><td>${r.total_reservations}</td><td>${fmtCurrency(r.revenue)}</td></tr>`
+        (r) => `<tr><td>${escapeHtml(r.type_name)}</td><td>${fmtCurrency(r.price_per_night)}</td><td>${r.total_reservations}</td><td><strong>${fmtCurrency(r.realized_revenue ?? r.revenue)}</strong></td><td>${fmtCurrency(r.confirmed_booking_value)}</td><td>${fmtCurrency(r.total_booking_value ?? r.revenue)}</td></tr>`
       )
       .join('');
 

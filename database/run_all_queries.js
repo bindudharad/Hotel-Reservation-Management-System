@@ -173,15 +173,15 @@ async function main() {
       },
       {
         file: 'bonus_query.txt',
-        title: 'Bonus Query: Free Rooms Between Current-Month 12th and 15th',
+        title: 'Bonus Query: Free Rooms Between CURDATE()+2 and CURDATE()+5',
         sql: `SELECT rm.room_no, rt.type_name, rm.floor, rt.price_per_night, rm.status
               FROM Room rm INNER JOIN RoomType rt ON rm.type_id = rt.type_id
               WHERE rm.status <> 'Maintenance'
                 AND rm.room_no NOT IN (
                   SELECT r.room_no FROM Reservation r
                   WHERE r.status <> 'Cancelled'
-                    AND r.check_in < DATE_FORMAT(CURDATE(), '%Y-%m-15')
-                    AND r.check_out > DATE_FORMAT(CURDATE(), '%Y-%m-12')
+                    AND r.check_in < DATE_ADD(CURDATE(), INTERVAL 5 DAY)
+                    AND r.check_out > DATE_ADD(CURDATE(), INTERVAL 2 DAY)
                 )
               ORDER BY rm.room_no ASC;`
       }

@@ -134,6 +134,7 @@
                 <span class="kpi-icon kpi-icon-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/></svg></span>
               </div>
               <div class="kpi-value" id="kpiOccupiedRooms">—</div>
+              <div class="kpi-sub" id="kpiOccupancySub" style="font-size:11.5px;color:var(--muted);margin-top:4px;">Occupancy: —</div>
             </div>
             <div class="kpi-card kpi-warn reveal-on-scroll">
               <div class="kpi-top">
@@ -158,10 +159,11 @@
             </div>
             <div class="kpi-card kpi-accent reveal-on-scroll">
               <div class="kpi-top">
-                <span class="kpi-label">Active Revenue</span>
+                <span class="kpi-label">Realized Revenue</span>
                 <span class="kpi-icon kpi-icon-gold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
               </div>
               <div class="kpi-value" id="kpiRevenue">—</div>
+              <div class="kpi-sub" id="kpiRevenueSub" style="font-size:11.5px;color:var(--muted);margin-top:4px;">Confirmed: —</div>
             </div>
           </div>
 
@@ -234,8 +236,10 @@
                   <thead>
                     <tr>
                       <th>Room Type</th>
-                      <th>Total Reservations</th>
-                      <th>Total Revenue</th>
+                      <th>Reservations</th>
+                      <th>Realized (CheckedOut)</th>
+                      <th>Confirmed Pipeline</th>
+                      <th>Total Booking Value</th>
                     </tr>
                   </thead>
                   <tbody id="dashboardRevenueByTypeBody"></tbody>
@@ -496,7 +500,7 @@
               <div class="card-header"><h2>Reservations &amp; Revenue by Room Type (Query 3)</h2></div>
               <div class="table-wrap">
                 <table>
-                  <thead><tr><th>Room Type</th><th>Rate</th><th>Reservations</th><th>Revenue</th></tr></thead>
+                  <thead><tr><th>Room Type</th><th>Rate</th><th>Reservations</th><th>Realized</th><th>Confirmed</th><th>Total Value</th></tr></thead>
                   <tbody id="repRoomTypeBody"></tbody>
                 </table>
               </div>

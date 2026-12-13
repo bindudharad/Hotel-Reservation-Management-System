@@ -127,7 +127,24 @@ WHERE r.status <> 'Cancelled'
       WHERE r2.status <> 'Cancelled'
   );
 ```
-- **Explanation:** Uses a scalar subquery to find `MAX(bill)` across active/completed reservations and matches the outer query to that maximum.
+- **Explanation:** Uses a scalar subquery to find `MAX(bill)` across active/completed reservations and matches the outer query to that maximum (automatically returning all tied rows if two reservations share the same maximum bill).
+- **Alternative Interpretation (Cumulative Customer Spending):** If an examiner asks for the customer with the highest *total* spending across all stays, replace the per-reservation `MAX(...)` with a `GROUP BY c.customer_id` + `SUM(...)` subquery:
+  ```sql
+  SELECT c.customer_id, c.name, SUM(DATEDIFF(r.check_out, r.check_in) * rt.price_per_night) AS total_spent
+  FROM Customer c
+  JOIN Reservation r ON c.customer_id = r.customer_id
+  JOIN Room rm ON r.room_no = rm.room_no
+  JOIN RoomType rt ON rm.type_id = rt.type_id
+  WHERE r.status <> 'Cancelled'
+  GROUP BY c.customer_id, c.name
+  HAVING total_spent = (
+    SELECT MAX(cust_total) FROM (
+      SELECT SUM(DATEDIFF(r2.check_out, r2.check_in) * rt2.price_per_night) AS cust_total
+      FROM Reservation r2 JOIN Room rm2 ON r2.room_no = rm2.room_no JOIN RoomType rt2 ON rm2.type_id = rt2.type_id
+      WHERE r2.status <> 'Cancelled' GROUP BY r2.customer_id
+    ) t
+  );
+  ```
 - **Expected Result:** Ananya Kulkarni (`res_id = 4`, Room `401`, `52500.00`).
 
 ---

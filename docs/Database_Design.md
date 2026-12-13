@@ -33,6 +33,9 @@ The database is designed in **Third Normal Form (3NF)** using four core tables t
 - **2NF:** All tables with surrogate/single-column primary keys (`type_id`, `room_no`, `customer_id`, `res_id`) have full functional dependency on their primary key.
 - **3NF:** Nightly rate (`price_per_night`) is stored in `RoomType` rather than `Room` or `Reservation`, eliminating transitive dependency (`room_no -> type_id -> price_per_night`) and ensuring price updates apply consistently.
 
+### Design Decision: Historical Price Snapshot
+The official 4-table academic schema (`RoomType`, `Room`, `Customer`, `Reservation`) stores `price_per_night` solely in `RoomType`, so `vw_customer_bill` computes `DATEDIFF(check_out, check_in) * RoomType.price_per_night` dynamically. This preserves strict 3NF and matches the required schema without adding extra columns. In a production deployment where room rates change frequently over time, a `booked_price DECIMAL(10,2)` snapshot column on `Reservation` should be added so historical invoices remain immutable after rate revisions.
+
 ---
 
 ## 4. Constraints & Indexing Strategy

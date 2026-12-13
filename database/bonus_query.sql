@@ -15,13 +15,15 @@
 
 USE hotel_reservation_db;
 
--- Example test window (current month 12th to 15th):
--- Room 101 has a Cancelled reservation on 12th-15th -> should appear FREE!
--- Room 201 has a Confirmed reservation on 15th-18th -> check-out 15th is exclusive -> should appear FREE!
--- Room 204 has a Confirmed reservation on 10th-12th -> check-out 12th is exclusive -> should appear FREE!
--- Room 104 is in 'Maintenance' -> should be EXCLUDED!
-SET @req_check_in  = DATE_FORMAT(CURDATE(), '%Y-%m-12');
-SET @req_check_out = DATE_FORMAT(CURDATE(), '%Y-%m-15');
+-- Test window: CURDATE()+2 to CURDATE()+5
+-- Room 101: Cancelled booking on +2..+5 -> FREE
+-- Room 102: CheckedIn -1..+2 (exclusive check-out on +2) -> FREE
+-- Room 201: Confirmed +5..+8 (exclusive check-in on +5) -> FREE
+-- Room 202: CheckedIn 0..+3 (overlaps +2..+3) -> BOOKED (excluded)
+-- Room 302: Confirmed +3..+7 (overlaps +3..+5) -> BOOKED (excluded)
+-- Room 104: Maintenance -> EXCLUDED
+SET @req_check_in  = DATE_ADD(CURDATE(), INTERVAL 2 DAY);
+SET @req_check_out = DATE_ADD(CURDATE(), INTERVAL 5 DAY);
 
 SELECT
     rm.room_no,

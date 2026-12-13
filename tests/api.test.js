@@ -224,20 +224,48 @@ test('GET /api/rooms supports search parameter and GET /api/dashboard returns re
   assert.ok(capturedParams.includes('%201%'));
 
   setMockPool(async (sql) => {
-    if (sql.includes('FROM Room') && sql.includes('available_rooms')) {
-      return [[{ total_rooms: 12, available_rooms: 8, occupied_rooms: 3, maintenance_rooms: 1 }]];
+    if (sql.includes('FROM Room rm') && sql.includes('occupied_rooms')) {
+      return [[{ total_rooms: 12, maintenance_rooms: 1, occupied_rooms: 2 }]];
     }
     if (sql.includes('total_customers')) return [[{ total_customers: 7 }]];
-    if (sql.includes('total_reservations') && sql.includes('total_revenue')) {
-      return [[{ total_reservations: 11, total_revenue: 108500 }]];
+    if (sql.includes('total_reservations') && sql.includes('realized_revenue')) {
+      return [[{
+        total_reservations: 11,
+        realized_revenue: 116500,
+        confirmed_booking_value: 70500,
+        total_booking_value: 187000
+      }]];
     }
     return [[]];
   });
   const dashRes = await fetch(`${baseUrl}/api/dashboard`);
   assert.equal(dashRes.status, 200);
   const dashBody = await dashRes.json();
-  assert.equal(dashBody.data.occupied_rooms, 3);
+  assert.equal(dashBody.data.operational_rooms, 11);
+  assert.equal(dashBody.data.occupied_rooms, 2);
+  assert.equal(dashBody.data.available_rooms, 9);
+  assert.equal(dashBody.data.occupancy_rate, 18.2);
+  assert.equal(dashBody.data.realized_revenue, 116500);
+  assert.equal(dashBody.data.confirmed_booking_value, 70500);
+  assert.equal(dashBody.data.total_booking_value, 187000);
   assert.ok(Array.isArray(dashBody.data.revenue_by_type));
+
+  // Zero operational rooms edge case (all rooms in Maintenance)
+  setMockPool(async (sql) => {
+    if (sql.includes('FROM Room rm') && sql.includes('occupied_rooms')) {
+      return [[{ total_rooms: 2, maintenance_rooms: 2, occupied_rooms: 0 }]];
+    }
+    if (sql.includes('total_customers')) return [[{ total_customers: 0 }]];
+    if (sql.includes('total_reservations')) {
+      return [[{ total_reservations: 0, realized_revenue: 0, confirmed_booking_value: 0, total_booking_value: 0 }]];
+    }
+    return [[]];
+  });
+  const zeroRes = await fetch(`${baseUrl}/api/dashboard`);
+  assert.equal(zeroRes.status, 200);
+  const zeroBody = await zeroRes.json();
+  assert.equal(zeroBody.data.operational_rooms, 0);
+  assert.equal(zeroBody.data.occupancy_rate, 0);
 });
 
 test('GET /api/reservations/:id/bill and unknown /api/* route handling', async () => {

@@ -2,11 +2,12 @@
 -- Hotel Reservation Management System - Sample Seed Data
 -- Database: hotel_reservation_db
 -- Covers all 10 required queries + bonus date-overlap availability query.
+-- Operational Room.status is 'Available' or 'Maintenance'; live occupancy is
+-- derived from active Reservation dates (check_in <= CURDATE() < check_out).
 -- ============================================================================
 
 USE hotel_reservation_db;
 
--- Clear existing data in safe order
 SET FOREIGN_KEY_CHECKS = 0;
 TRUNCATE TABLE Reservation;
 TRUNCATE TABLE Room;
@@ -24,21 +25,21 @@ INSERT INTO RoomType (type_id, type_name, price_per_night) VALUES
 (4, 'Presidential Suite', 7500.00);
 
 -- ----------------------------------------------------------------------------
--- 2. Room (12 rooms across 4 floors; includes Available, Occupied, Maintenance,
---    and rooms 103, 203, 402 that have NEVER been booked for Query 6)
+-- 2. Room (12 rooms across 4 floors; includes Available, Maintenance,
+--    and rooms 103, 104, 203, 402 that have NEVER been booked for Query 6)
 -- ----------------------------------------------------------------------------
 INSERT INTO Room (room_no, type_id, floor, status) VALUES
 (101, 1, 1, 'Available'),
-(102, 1, 1, 'Occupied'),
+(102, 1, 1, 'Available'),     -- Active stay today (CheckedIn)
 (103, 1, 1, 'Available'),     -- Never booked
-(104, 1, 1, 'Maintenance'),   -- Under maintenance
-(201, 2, 2, 'Available'),
-(202, 2, 2, 'Occupied'),
+(104, 1, 1, 'Maintenance'),   -- Under maintenance (never booked)
+(201, 2, 2, 'Available'),     -- Future Confirmed booking
+(202, 2, 2, 'Available'),     -- Active stay today (CheckedIn)
 (203, 2, 2, 'Available'),     -- Never booked
-(204, 2, 2, 'Available'),
-(301, 3, 3, 'Available'),
-(302, 3, 3, 'Occupied'),
-(401, 4, 4, 'Available'),
+(204, 2, 2, 'Available'),     -- Recently CheckedOut
+(301, 3, 3, 'Available'),     -- Future Confirmed booking
+(302, 3, 3, 'Available'),     -- Future Confirmed booking
+(401, 4, 4, 'Available'),     -- Past CheckedOut (highest bill)
 (402, 4, 4, 'Available');     -- Never booked
 
 -- ----------------------------------------------------------------------------
@@ -54,22 +55,24 @@ INSERT INTO Customer (customer_id, name, phone, email) VALUES
 (7, 'Karthik Rao',     '9845077889', 'karthik.rao@example.com');
 
 -- ----------------------------------------------------------------------------
--- 4. Reservation (11 bookings across past, current month, and upcoming dates)
---    Uses relative dates from CURDATE() for current-month entries so Query 8
---    always returns active current-month reservations regardless of run date.
+-- 4. Reservation (11 bookings: 5 CheckedOut, 2 CheckedIn today, 3 Future Confirmed, 1 Cancelled)
 -- ----------------------------------------------------------------------------
 INSERT INTO Reservation (res_id, customer_id, room_no, check_in, check_out, status) VALUES
--- Past completed stays (2026-11)
+-- Historical completed stays
 (1,  1, 101, '2026-11-02', '2026-11-05', 'CheckedOut'),   -- 3 nights * 2500 = 7500
 (2,  2, 201, '2026-11-10', '2026-11-14', 'CheckedOut'),   -- 4 nights * 4000 = 16000
 (3,  3, 301, '2026-11-15', '2026-11-20', 'CheckedOut'),   -- 5 nights * 6500 = 32500
 (4,  4, 401, '2026-11-21', '2026-11-28', 'CheckedOut'),   -- 7 nights * 7500 = 52500 (Highest bill)
 
--- Current month reservations (anchored to first day of current month)
-(5,  1, 102, DATE_FORMAT(CURDATE(), '%Y-%m-02'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), 'CheckedIn'),   -- 3 nights
-(6,  2, 202, DATE_FORMAT(CURDATE(), '%Y-%m-04'), DATE_FORMAT(CURDATE(), '%Y-%m-08'), 'CheckedIn'),   -- 4 nights
-(7,  3, 302, DATE_FORMAT(CURDATE(), '%Y-%m-06'), DATE_FORMAT(CURDATE(), '%Y-%m-11'), 'Confirmed'),   -- 5 nights
-(8,  5, 204, DATE_FORMAT(CURDATE(), '%Y-%m-10'), DATE_FORMAT(CURDATE(), '%Y-%m-12'), 'Confirmed'),   -- 2 nights
-(9,  6, 101, DATE_FORMAT(CURDATE(), '%Y-%m-12'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), 'Cancelled'),   -- Cancelled (does not block!)
-(10, 1, 201, DATE_FORMAT(CURDATE(), '%Y-%m-15'), DATE_FORMAT(CURDATE(), '%Y-%m-18'), 'Confirmed'),   -- 3 nights (Customer 1's 3rd booking)
-(11, 7, 301, DATE_FORMAT(CURDATE(), '%Y-%m-18'), DATE_FORMAT(CURDATE(), '%Y-%m-20'), 'Confirmed');   -- 2 nights
+-- Completed stay earlier this month
+(5,  5, 204, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_SUB(CURDATE(), INTERVAL 4 DAY), 'CheckedOut'), -- 2 nights * 4000 = 8000
+
+-- Active stays overlapping CURDATE() (currently occupied)
+(6,  1, 102, DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), 'CheckedIn'),  -- 3 nights * 2500 = 7500
+(7,  2, 202, CURDATE(),                           DATE_ADD(CURDATE(), INTERVAL 3 DAY), 'CheckedIn'),  -- 3 nights * 4000 = 12000
+
+-- Future & cancelled reservations in current month window
+(8,  6, 101, DATE_ADD(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), 'Cancelled'),  -- Cancelled (does not block!)
+(9,  3, 302, DATE_ADD(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), 'Confirmed'),  -- 4 nights * 6500 = 26000
+(10, 1, 201, DATE_ADD(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), 'Confirmed'),  -- 3 nights * 4000 = 12000
+(11, 7, 301, DATE_ADD(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), 'Confirmed'); -- 2 nights * 6500 = 13000
