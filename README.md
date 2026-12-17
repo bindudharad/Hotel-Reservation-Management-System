@@ -24,6 +24,7 @@ A full-stack hybrid database hospitality management platform combining **MySQL 8
 - [Installation and Setup](#installation-and-setup)
 - [Environment Variables](#environment-variables)
 - [Running the Application](#running-the-application)
+- [API Endpoints Overview](#api-endpoints-overview)
 - [Database Operations Demonstration](#database-operations-demonstration)
 - [Testing](#testing)
 - [Security](#security)
@@ -308,6 +309,26 @@ DEMO_GUEST_PASSWORD=replace_with_demo_guest_password
 | **Run Unit, API & RBAC Tests** | `npm test` |
 | **Run SQL Queries Script** | `npm run db:queries` |
 | **Run MongoDB Demo Operations** | `npm run mongo:demo` |
+
+---
+
+## API Endpoints Overview
+
+All API routes are mounted under `/api`:
+
+| Access Level | Method & Endpoint | Description |
+| :--- | :--- | :--- |
+| **Public** | `GET /api/health` | Service health check |
+| **Public** | `GET /api/public/overview`, `/api/room-types`, `/api/rooms` | Browse room types, rates, and availability |
+| **Auth** | `POST /api/auth/login`, `/api/auth/register`, `/api/auth/logout`, `GET /api/auth/me` | Session authentication and registration |
+| **Customer** | `GET /api/customer/dashboard`, `GET/POST /api/customer/reservations`, `PATCH /api/customer/reservations/:id/cancel` | Guest dashboard, bookings, and self-cancellation |
+| **Customer** | `GET /api/customer/invoices`, `GET/PUT /api/customer/profile`, `GET/POST /api/customer/service-requests` | Guest invoices, profile, and MongoDB service requests |
+| **Shared** | `POST /api/reservations`, `PATCH /api/reservations/:id/cancel`, `GET /api/reservations/:id/bill` | Role-scoped booking, cancellation, and billing |
+| **Owner** | `GET /api/health/databases`, `GET /api/dashboard`, `/api/billing`, `/api/reports` | DB health, KPIs, billing ledger, and SQL analytics |
+| **Owner** | `POST/PUT/PATCH /api/rooms`, `PATCH /api/room-types/:typeId` | Room and room-type management |
+| **Owner** | `GET/POST/PUT /api/customers`, `GET /api/reservations`, `PATCH .../check-in`, `PATCH .../check-out` | Guest directory and reservation lifecycle |
+| **Owner** | `GET/POST/PATCH/DELETE /api/service-requests` | Full MongoDB service request management |
+| **Owner** | `GET /api/db-operations/catalog`, `POST /api/db-operations/execute` | Interactive MySQL & MongoDB DBMS demonstrations |
 
 ---
 
