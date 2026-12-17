@@ -1,202 +1,394 @@
-# GrandStay — Hotel Reservation Management System
+# GRANDSTAY – Hotel Reservation Management System
 
-**A hybrid MySQL 8.4 (relational) + MongoDB (NoSQL) database and full-stack hospitality administration platform featuring role-based Owner & Customer Portals, persistent MySQL authentication, HTTP-only cookie + CSRF security, automated stay billing, and interactive DBMS demonstrations.**
+A full-stack hybrid database hospitality management platform combining **MySQL 8.x** (relational ACID core) and **MongoDB** (NoSQL guest service requests) with a **Node.js + Express.js** REST API, persistent role-based authentication (`OWNER` and `CUSTOMER`), HTTP-only cookie + CSRF security, automated stay billing, and interactive DBMS demonstrations.
 
-![MySQL](https://img.shields.io/badge/Database-MySQL%208.4-4479A1?style=flat-square&logo=mysql&logoColor=white)
-![MongoDB](https://img.shields.io/badge/NoSQL-MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)
-![Node.js](https://img.shields.io/badge/Runtime-Node.js%2024.x-339933?style=flat-square&logo=node.js&logoColor=white)
-![Express.js](https://img.shields.io/badge/Backend-Express.js-000000?style=flat-square&logo=express&logoColor=white)
-![Security](https://img.shields.io/badge/Auth-HttpOnly%20Cookie%20%2B%20CSRF%20%2B%20RBAC-1E3A5F?style=flat-square)
-
-**Category:** Full-Stack Hybrid DBMS & Hospitality Management System  
-**Institution:** Siddaganga Institute of Technology — Department of Artificial Intelligence & Data Science  
-**Class:** B1 | **Team:** 3
+![Node.js](https://img.shields.io/badge/Node.js-24.x-339933?style=flat-square&logo=node.js&logoColor=white)
+![Express.js](https://img.shields.io/badge/Express.js-4.x-000000?style=flat-square&logo=express&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.x-4479A1?style=flat-square&logo=mysql&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-NoSQL-47A248?style=flat-square&logo=mongodb&logoColor=white)
+![HTML5](https://img.shields.io/badge/HTML5-Frontend-E34F26?style=flat-square&logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-Styling-1572B6?style=flat-square&logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 
 ---
 
-## 1. Project Overview
-**GrandStay** replaces manual paper-based hotel booking registers with an ACID-compliant **MySQL 8.4** relational database (`hotel_reservation_db`), a secondary **MongoDB** document database (`hotel_nosql_db`) for guest service requests, a parameterized **Node.js + Express.js** REST API with persistent MySQL RBAC authentication, and a multi-portal web interface:
-- **Public Showcase Homepage (`index.html`):** Displays live room-category pricing hydrated directly from MySQL via `/api/public/overview` without exposing private revenue, customer, or occupancy data.
-- **Unified Sign-In & Registration (`login.html`):** Supports Customer Login, Owner Login, and Guest Self-Registration backed by persistent MySQL `app_users` and `bcryptjs`.
-- **Guest Portal (`customer.html`):** Strictly isolated customer dashboard, room availability search, self-booking, cancellation, itemized invoices, profile editing, and MongoDB service requests.
-- **Owner Portal (`owner.html`):** Full hospitality suite covering Dashboard KPIs, Room Management, Customer Directory, Reservation Lifecycle (`Confirmed → CheckedIn → CheckedOut / Cancelled`), Billing Ledger, SQL Reports, Guest Service Requests, and interactive MySQL/MongoDB DBMS Operations.
+## Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Technology Stack](#technology-stack)
+- [Project Architecture](#project-architecture)
+- [Project Folder Structure](#project-folder-structure)
+- [Database Design](#database-design)
+- [Application Screenshots](#application-screenshots)
+- [Installation and Setup](#installation-and-setup)
+- [Environment Variables](#environment-variables)
+- [Running the Application](#running-the-application)
+- [Database Operations Demonstration](#database-operations-demonstration)
+- [Testing](#testing)
+- [Security](#security)
+- [Future Enhancements](#future-enhancements)
+- [Contributors and Academic Information](#contributors-and-academic-information)
+- [License](#license)
 
 ---
 
-## 2. Database Design & Security Highlights
-- **3NF Relational Core (`hotel_reservation_db`):** `RoomType` (4 tiers), `Room` (12 rooms), `Customer`, `Reservation`, and `vw_customer_bill`.
-- **Persistent User Accounts (`app_users`):** Added safely via [`database/auth_migration.sql`](database/auth_migration.sql) and [`database/seed_auth.js`](database/seed_auth.js) without dropping or altering existing hotel tables.
-- **MongoDB Secondary Store (`hotel_nosql_db`):** `service_requests` collection with `$jsonSchema` validation, unique index `uq_service_request_id`, and compound filtering indexes.
-- **Security Controls:**
-  - HTTP-only `gs_token` session cookies (`SameSite=Lax`, `Secure` in HTTPS/production) — no `localStorage` auth tokens.
-  - Double-submit CSRF validation (`gs_csrf` cookie + `X-CSRF-Token` header) on all authenticated state-changing requests.
-  - Sliding-window login & registration rate limiting (`429 Too Many Requests`).
-  - Strict role enforcement (`OWNER` vs. `CUSTOMER`) and per-customer data isolation across MySQL and MongoDB.
+## Overview
+
+**GRANDSTAY** is a full-stack Hotel Reservation Management System designed to replace manual, error-prone paper registers with a structured, dual-database web application.
+
+### Why It Was Developed & Problems Solved
+- **Eliminates Double-Booking:** Uses MySQL `InnoDB` transactions and date-overlap validation (`check_out > check_in` with exclusive checkout dates) to prevent conflicting room reservations.
+- **Automates Billing:** Computes stay duration (`DATEDIFF`) and total charges dynamically via the `vw_customer_bill` SQL view.
+- **Separates Structured & Unstructured Workloads:**
+  - **MySQL (`hotel_reservation_db`)** manages structured, transactional hotel data (room types, rooms, customers, reservations, and user accounts).
+  - **MongoDB (`hotel_nosql_db`)** manages flexible, document-oriented guest service requests (housekeeping, room service, maintenance, concierge, laundry, and IT support).
+- **Enforces Role-Based Portals:** Provides distinct, access-controlled interfaces for hotel **Owners/Staff** and **Customers/Guests**.
 
 ---
 
-## 3. Technology Stack
-| Layer | Technology | Purpose |
-| :--- | :--- | :--- |
-| **Primary RDBMS** | MySQL 8.4 (`InnoDB`, port `3307`) | 3NF core schema, `app_users`, constraints, views, `FOR UPDATE` transactions |
-| **Secondary NoSQL** | MongoDB (`27017`) | `hotel_nosql_db.service_requests` with schema validation & indexes |
-| **Drivers & Security** | `mysql2`, `mongodb`, `bcryptjs`, `cors`, `dotenv` | Parameterized SQL, MongoDB CRUD/aggregation, bcrypt hashing, CORS |
-| **Backend** | Node.js `v24.22.3` & Express.js `4.x` | REST API, RBAC, CSRF, rate limiting, whitelisted DBMS operations |
-| **Frontend** | HTML5, CSS3, Vanilla JS | Public homepage, Login portal, Guest portal, Owner portal |
-| **Testing** | Node.js Test Runner (`node --test`) | Unit, API, RBAC/CSRF/rate-limit, live MySQL & live MongoDB integration |
+## Key Features
+
+- **Customer Registration & Login (`login.html`):** Self-registration and sign-in backed by persistent MySQL `app_users` records and `bcryptjs` password hashing.
+- **Owner Login & Management (`owner.html`):** Dedicated Owner portal for hotel operations, analytics, room/customer management, and DBMS demonstrations.
+- **Customer Dashboard (`customer.html`):** Isolated guest portal for browsing rooms, booking stays, viewing/cancelling personal reservations, checking itemized bills, updating profile details, and submitting service requests.
+- **Room Type & Room Management:** Manage room categories (`RoomType`), nightly rates, floor numbers, and operational statuses (`Available`, `Occupied`, `Maintenance`).
+- **Room Availability Checking:** Filter available rooms by date range (`check_in` to `check_out`) and room category.
+- **Reservation Creation & Lifecycle Management:** Create bookings with overlap protection and transition reservations through `Confirmed` → `CheckedIn` → `CheckedOut` or `Cancelled`.
+- **Billing & Customer Bill View:** Itemized billing powered by the MySQL `vw_customer_bill` view.
+- **Customer Service Requests:** Create, filter, update, and track guest service tickets stored in MongoDB (`service_requests`).
+- **MySQL & MongoDB Database Operations:** Interactive DBMS demonstration endpoints and scripts showcasing SQL and NoSQL operations.
+- **Role-Based Access & Session Security:** Signed HTTP-only session cookies (`gs_token`), double-submit CSRF protection (`gs_csrf` + `X-CSRF-Token`), and sliding-window login rate limiting.
 
 ---
 
-## 4. Application Portals & Features
-1. **Public Homepage (`index.html`):** Live room category rates from `/api/public/overview`, date-overlap protection highlights, and navigation to portals.
-2. **Authentication Portal (`login.html`):** Customer Login, Owner Login, and Customer Self-Registration (dev-only autofill controlled by `DEMO_LOGIN_AUTOFILL=true` in local `.env`).
-3. **Guest Portal (`customer.html`):** Personal dashboard, Explore Rooms, Book a Room, My Reservations (with self-cancel), My Invoices (printable), Service Requests (MongoDB), and My Profile.
-4. **Owner Portal (`owner.html`):**
-   - **Dashboard:** KPIs, occupancy & revenue charts, recent reservations, occupancy/revenue tables.
-   - **Room Management:** Add/edit rooms, update status (blocks manual `Occupied` without active `CheckedIn`), date-range availability check.
-   - **Customer Management:** Register/edit guests, search, and inspect booking history.
-   - **Reservations:** 5-step stepper, overlap-guarded booking, **Check In**, **Check Out**, and **Cancel**.
-   - **Billing & SQL Reports:** `vw_customer_bill` ledger, invoices, and live analytics (Queries 3, 4, 6, 7, 8, 9).
-   - **Service Requests & Database Operations:** MongoDB ticket management + interactive MySQL (10 categories) and MongoDB (8 categories) DBMS demonstrations.
+## Technology Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | HTML, CSS, JavaScript |
+| **Backend** | Node.js, Express.js |
+| **Relational Database** | MySQL |
+| **NoSQL Database** | MongoDB |
+| **MySQL Connector** | `mysql2` |
+| **MongoDB Connector** | MongoDB Node.js Driver (`mongodb`) |
+| **Security & Utilities** | `bcryptjs`, `cors`, `dotenv` |
 
 ---
 
-## 5. Project Folder Structure
+## Project Architecture
+
 ```text
-Hotel Reservation Management System/
-├── database/
-│   ├── schema.sql
-│   ├── seed.sql
-│   ├── auth_migration.sql
-│   ├── seed_auth.js
-│   ├── queries.sql
-│   ├── bonus_query.sql
-│   ├── operations_demo.sql
-│   ├── run_all_queries.js
-│   └── query_results/
-├── mongodb/
-│   ├── connection.js
-│   ├── sample_data.js
-│   └── operations_demo.js
-├── backend/
-│   ├── src/
-│   │   ├── config/ (db.js, mongodb.js)
-│   │   ├── controllers/ (auth, customer, customerPortal, dbOperations, report, reservation, room, serviceRequest)
-│   │   ├── middleware/ (authMiddleware.js, errorHandler.js)
-│   │   ├── routes/api.js
-│   │   ├── services/authService.js
-│   │   ├── utils/validators.js
-│   │   └── app.js
-│   ├── .env.example
-│   ├── package.json
-│   └── server.js
-├── frontend/
-│   ├── assets/
-│   ├── css/ (plumbline-theme.css, styles.css)
-│   ├── js/ (api.js, app.js, customer.js, home.js, login.js, owner.js)
-│   ├── index.html
-│   ├── login.html
-│   ├── customer.html
-│   ├── owner.html
-│   └── workspace.html
-├── docs/
-│   ├── QA_Report/
-│   ├── screenshots/
-│   ├── Hotel_Reservation_Management_Project_Report.docx
-│   └── *.md
-├── tests/
-│   ├── validators.test.js
-│   ├── api.test.js
-│   ├── lifecycle_and_dbops.test.js
-│   ├── rbac_auth.test.js
-│   ├── mysql_integration.test.js
-│   ├── mongodb_integration.test.js
-│   ├── qa_audit.test.js
-│   └── Test_Cases.md
-├── .gitignore
-├── package.json
-└── README.md
+Browser / Frontend (index.html, login.html, customer.html, owner.html)
+        ↓
+Node.js + Express.js Backend (REST API, RBAC, CSRF, Rate Limiting)
+        ↓
+MySQL Database (hotel_reservation_db)  &  MongoDB Database (hotel_nosql_db)
+        ↓
+Backend JSON Response
+        ↓
+Frontend Display
+```
+
+- **MySQL** handles relational, ACID-compliant data: room types, rooms, customers, reservations, billing views, and authentication accounts.
+- **MongoDB** handles document-based guest service requests independently of MySQL transactions.
+
+```mermaid
+flowchart TD
+    A["Browser / Frontend\n(HTML, CSS, Vanilla JS)"] -->|HTTP + Cookies + X-CSRF-Token| B["Node.js + Express.js Backend\n(Routes, Controllers, Auth Middleware)"]
+    B -->|mysql2 Parameterized Queries| C[("MySQL\nhotel_reservation_db")]
+    B -->|MongoDB Node.js Driver| D[("MongoDB\nhotel_nosql_db")]
+    C -->|Structured Rows & Views| B
+    D -->|Service Request Documents| B
+    B -->|JSON Response| A
 ```
 
 ---
 
-## 6. Windows 11 Setup & Running Commands
-- **Prerequisites:** Node.js `v20+` (verified `v24.22.3`), MySQL `8.4.13` running on port `3307`, MongoDB Server running on port `27017`.
-- **Security Note:** Never run `npm run db:setup` on an already populated database (`schema.sql` drops and recreates tables). Use `npm run db:seed-auth` for non-destructive authentication migration on an existing database. Use a dedicated restricted MySQL application user (e.g., `hotel_app`) rather than `root` in production, and rotate any previously shared local passwords.
+## Project Folder Structure
 
+```text
+Hotel Reservation Management System/
+├── backend/
+│   ├── src/
+│   │   ├── config/          # MySQL (db.js) & MongoDB (mongodb.js) connections
+│   │   ├── controllers/     # Auth, customer, room, reservation, report, serviceRequest, dbOperations
+│   │   ├── middleware/      # authMiddleware.js (RBAC, CSRF, rate limiting), errorHandler.js
+│   │   ├── routes/          # api.js
+│   │   ├── services/        # authService.js
+│   │   ├── utils/           # validators.js
+│   │   └── app.js           # Express app configuration
+│   ├── .env.example         # Environment variable template
+│   ├── package.json         # Backend dependencies & scripts
+│   └── server.js            # Server entry point
+├── database/
+│   ├── query_results/       # Saved outputs for SQL queries
+│   ├── auth_migration.sql   # Safe migration adding app_users table
+│   ├── bonus_query.sql      # Bonus SQL query
+│   ├── operations_demo.sql  # SQL operations demonstration script
+│   ├── queries.sql          # Core SQL queries
+│   ├── run_all_queries.js   # Node script to run setup/queries
+│   ├── schema.sql           # 3NF MySQL schema + vw_customer_bill view
+│   ├── seed.sql             # Initial hotel sample data
+│   └── seed_auth.js         # Safe demo account seeding script
+├── docs/
+│   ├── QA_Report/           # QA audit reports and summaries
+│   ├── screenshots/         # Project screenshots and ER diagram
+│   └── *.md / *.docx / *.py # Architecture, API, DB, Testing, and User docs
+├── frontend/
+│   ├── assets/              # Images and SVG assets
+│   ├── css/                 # styles.css, plumbline-theme.css
+│   ├── js/                  # api.js, app.js, home.js, login.js, customer.js, owner.js
+│   ├── customer.html        # Customer/Guest portal
+│   ├── index.html           # Public homepage
+│   ├── login.html           # Unified login & registration portal
+│   ├── owner.html           # Owner/Admin portal
+│   └── workspace.html       # Workspace view
+├── mongodb/
+│   ├── connection.js        # MongoDB connection helper
+│   ├── operations_demo.js   # MongoDB CRUD & aggregation demo
+│   └── sample_data.js       # Sample service request documents
+├── tests/
+│   ├── api.test.js
+│   ├── lifecycle_and_dbops.test.js
+│   ├── mongodb_integration.test.js
+│   ├── mysql_integration.test.js
+│   ├── qa_audit.test.js
+│   ├── rbac_auth.test.js
+│   └── validators.test.js
+├── package.json             # Root scripts
+└── README.md                # Project documentation
+```
+
+---
+
+## Database Design
+
+### MySQL Database: `hotel_reservation_db`
+
+| Table / View | Purpose | Key Columns & Relationships |
+| :--- | :--- | :--- |
+| **`RoomType`** | Room categories and nightly rates | `type_id` (PK), `type_name` (UNIQUE), `price_per_night` (`> 0`) |
+| **`Room`** | Physical hotel rooms & status | `room_no` (PK), `type_id` (FK → `RoomType.type_id`), `floor`, `status` (`Available`, `Occupied`, `Maintenance`) |
+| **`Customer`** | Registered guest profiles | `customer_id` (PK), `name`, `phone` (UNIQUE), `email` (UNIQUE) |
+| **`Reservation`** | Room bookings & stay lifecycle | `res_id` (PK), `customer_id` (FK → `Customer.customer_id`), `room_no` (FK → `Room.room_no`), `check_in`, `check_out`, `status` (`Confirmed`, `CheckedIn`, `CheckedOut`, `Cancelled`) |
+| **`app_users`** | Persistent authentication accounts | `user_id` (PK), `email` (UNIQUE), `password_hash`, `role` (`OWNER`, `CUSTOMER`), `customer_id` (UNIQUE FK → `Customer.customer_id`, nullable for Owners) |
+| **`vw_customer_bill`** | SQL View for itemized billing | Joins `Reservation`, `Customer`, `Room`, and `RoomType` to compute `total_nights` (`DATEDIFF`) and `total_bill` |
+
+### MongoDB Database: `hotel_nosql_db`
+
+- **Collection:** `service_requests`
+- **Document Fields:**
+  - `request_id`: Unique string identifier (e.g., `SR12345678`)
+  - `reservation_id`: Positive integer referencing the booking
+  - `room_no`: Positive integer room number
+  - `category`: `Housekeeping`, `Room Service`, `Maintenance`, `Concierge`, `Laundry`, or `IT Support`
+  - `description`: Service request details (3–500 characters)
+  - `priority`: `Low`, `Medium`, `High`, or `Urgent`
+  - `status`: `Pending`, `In Progress`, `Completed`, or `Cancelled`
+  - `created_at`: Creation timestamp
+  - `updated_at`: Last update timestamp
+
+> **Note:** MySQL stores structured relational records and billing views, whereas MongoDB stores flexible guest service request documents.
+
+---
+
+## Application Screenshots
+
+> The following screenshots are available in [`docs/screenshots/`](docs/screenshots/):
+
+### Home Page
+![Home Page](docs/screenshots/04_GrandStay_Homepage_Live.png)
+
+### Customer & Owner Login Portal
+![Login Portal](docs/screenshots/03_GrandStay_Login_Portal.png)
+
+### Database Operations & MongoDB
+![Database Operations](docs/screenshots/02_Database_Operations_MongoDB.png)
+
+### Entity-Relationship (ER) Diagram
+![ER Diagram](docs/screenshots/01_ER_Diagram.png)
+
+---
+
+## Installation and Setup
+
+### 1. Required Software
+- **Node.js** (v18+ or v24.x recommended)
+- **MySQL 8.x** (configured on port `3307` in `.env.example`)
+- **MongoDB** (running on `mongodb://localhost:27017`)
+- **Git**
+
+### 2. Clone Repository & Open Directory (Windows PowerShell)
 ```powershell
-# 1. Navigate to the project root
-cd "c:\Projects\Hotel Reservation Management System"
+git clone https://github.com/bindudharad/Hotel-Reservation-Management-System.git
+cd "Hotel-Reservation-Management-System"
+```
 
-# 2. Install backend dependencies
+### 3. Install Dependencies
+```powershell
 cd backend
 npm install
 cd ..
+```
 
-# 3. Create backend/.env from template and configure local credentials
+### 4. Configure Environment Variables
+Copy `backend\.env.example` to `backend\.env` and update the placeholder values with your local credentials:
+```powershell
 Copy-Item backend\.env.example backend\.env
-notepad backend\.env
+```
 
-# 4a. For a BRAND-NEW empty database only (creates schema + seed data):
-npm run db:setup
+### 5. Configure MySQL & MongoDB
+- Ensure your **MySQL 8.x** server is running on the port specified in `backend\.env` (`MYSQL_PORT=3307` by default in `.env.example`).
+- Ensure your **MongoDB** service is running on `mongodb://localhost:27017`.
 
-# 4b. Apply additive app_users migration and seed demo login accounts (safe on existing DB):
+### 6. Run Database Migrations & Setup Safely
+- **For a fresh database** (creates `hotel_reservation_db`, tables, view, and seed data):
+  ```powershell
+  npm run db:setup
+  ```
+  > **Warning:** `schema.sql` drops and recreates `RoomType`, `Room`, `Customer`, `Reservation`, and `vw_customer_bill`. Do **not** run `npm run db:setup` on an already populated database if you want to preserve existing data.
+- **To add the `app_users` table safely** without dropping existing hotel tables, run `database/auth_migration.sql` in MySQL.
+
+### 7. Seed Demo Accounts
+```powershell
 npm run db:seed-auth
+```
 
-# 5. Execute all 10 MySQL queries + bonus query and refresh database/query_results/:
-npm run db:queries
-
-# 6. Execute all 14 MongoDB operations against hotel_nosql_db.service_requests:
-npm run mongo:demo
-
-# 7. Start the application server (http://localhost:3000)
+### 8. Start the Application
+```powershell
 npm start
 ```
 
----
-
-## 7. Environment Variables (`backend/.env.example`)
-Configured locally in `backend/.env` (excluded from Git and submission archives):
-
-| Variable | Example / Placeholder | Description |
-| :--- | :--- | :--- |
-| `PORT` | `3000` | Express HTTP server port |
-| `MYSQL_HOST` | `localhost` | MySQL server hostname |
-| `MYSQL_PORT` | `3307` | MySQL server port |
-| `MYSQL_USER` | `hotel_app` | Restricted MySQL application user |
-| `MYSQL_PASSWORD` | `your_mysql_password_here` | MySQL password |
-| `MYSQL_DATABASE` | `hotel_reservation_db` | Primary relational database name |
-| `MONGODB_URI` | `mongodb://localhost:27017` | MongoDB connection URI |
-| `MONGODB_DATABASE` | `hotel_nosql_db` | Secondary NoSQL database name |
-| `AUTH_SECRET` | `replace_with_64_char_random_hex_secret` | HMAC secret for signing session tokens |
-| `DEMO_LOGIN_AUTOFILL` | `false` | Set `true` only in local academic dev mode |
-| `DEMO_OWNER_EMAIL` | `owner@grandstay.demo` | Demo Owner email |
-| `DEMO_OWNER_PASSWORD` | `replace_with_demo_owner_password` | Demo Owner password (sourced from `.env`) |
-| `DEMO_GUEST_EMAIL` | `guest@grandstay.demo` | Demo Guest email |
-| `DEMO_GUEST_PASSWORD` | `replace_with_demo_guest_password` | Demo Guest password (sourced from `.env`) |
+### 9. Open in Browser
+Navigate to `http://localhost:3000` in your browser.
 
 ---
 
-## 8. Verified Test Results
-```powershell
-npm test
-cd backend; npm test
+## Environment Variables
+
+Configure `backend\.env` using `backend\.env.example` as a template. **Never commit `backend\.env` or real credentials to Git.**
+
+```env
+# Server Configuration
+PORT=3000
+
+# MySQL 8.x Database Configuration (Primary Relational Database)
+MYSQL_HOST=localhost
+MYSQL_PORT=3307
+MYSQL_USER=hotel_app
+MYSQL_PASSWORD=your_mysql_password_here
+MYSQL_DATABASE=hotel_reservation_db
+
+# MongoDB Database Configuration (Secondary NoSQL Database)
+MONGODB_URI=mongodb://localhost:27017
+MONGODB_DATABASE=hotel_nosql_db
+
+# Session Security & Rate Limiting
+AUTH_SECRET=replace_with_64_char_random_hex_secret
+SESSION_TTL_MS=7200000
+LOGIN_RATE_LIMIT_MAX=12
+
+# Local Academic Demo Autofill (ONLY active when NODE_ENV!=production and DEMO_LOGIN_AUTOFILL=true)
+DEMO_LOGIN_AUTOFILL=false
+DEMO_OWNER_EMAIL=owner@grandstay.demo
+DEMO_OWNER_PASSWORD=replace_with_demo_owner_password
+DEMO_GUEST_EMAIL=guest@grandstay.demo
+DEMO_GUEST_PASSWORD=replace_with_demo_guest_password
 ```
-- **Root Suite (`npm test`):** **23 passed, 0 failed, 0 skipped** (`validators.test.js`: 5, `api.test.js`: 9, `rbac_auth.test.js`: 9).
-- **Full Backend Suite (`cd backend && npm test`):** **41 passed, 0 failed, 0 skipped**, including live MySQL `8.4.13` (port `3307`) integration (`MYSQL-INT-01`, `MYSQL-INT-02`), live MongoDB integration (`MONGO-INT-01`, `MONGO-API-01`), lifecycle & consistency tests, RBAC/CSRF/rate-limit tests, and security/concurrency/performance audits.
 
 ---
 
-## 9. Screenshots & Documentation Index
-- **Verified Screenshots:**
-  - ER Diagram: [docs/screenshots/01_ER_Diagram.png](docs/screenshots/01_ER_Diagram.png)
-  - Database Operations (MongoDB): [docs/screenshots/02_Database_Operations_MongoDB.png](docs/screenshots/02_Database_Operations_MongoDB.png)
-  - Login Portal: [docs/screenshots/03_GrandStay_Login_Portal.png](docs/screenshots/03_GrandStay_Login_Portal.png)
-  - Live Homepage: [docs/screenshots/04_GrandStay_Homepage_Live.png](docs/screenshots/04_GrandStay_Homepage_Live.png)
-- **Full Docs:** [Database Design](docs/Database_Design.md) | [API Documentation](docs/API_Documentation.md) | [SQL & MongoDB Queries](docs/SQL_Queries_Documentation.md) | [System Architecture](docs/SYSTEM_ARCHITECTURE.md) | [Testing Documentation](docs/TESTING_DOCUMENTATION.md) | [User Guide](docs/USER_GUIDE.md) | [Academic Report (DOCX)](docs/Hotel_Reservation_Management_Project_Report.docx)
+## Running the Application
+
+| Task | Command |
+| :--- | :--- |
+| **Start Backend & Serve Frontend** | `npm start` |
+| **Start in Watch Mode (Dev)** | `npm run dev` |
+| **Run Unit, API & RBAC Tests** | `npm test` |
+| **Run SQL Queries Script** | `npm run db:queries` |
+| **Run MongoDB Demo Operations** | `npm run mongo:demo` |
 
 ---
 
-## 10. Project Team & Academic Context
-- **Institution:** Siddaganga Institute of Technology, Tumakuru — Dept. of AI & DS (Class B1, Team 3)
-- **Members:** Bindudhara D (`1SI24AD011`), Chethan Kumar (`1SI24AD013`), Chirag P (`1SI24AD014`), Darshini (`1SI24AD015`)
+## Database Operations Demonstration
+
+### MySQL (`hotel_reservation_db`)
+Demonstrated via [`database/operations_demo.sql`](database/operations_demo.sql), [`database/queries.sql`](database/queries.sql), and the Owner Portal's **Database Operations** tab:
+- `CREATE` (tables, constraints, indexes, views)
+- `INSERT`, `SELECT`, `UPDATE`, `DELETE`
+- `JOIN` (inner/left joins across `RoomType`, `Room`, `Customer`, `Reservation`)
+- `GROUP BY` & Aggregate Functions (`COUNT`, `SUM`, `AVG`)
+- Views (`vw_customer_bill`)
+- Transactions (`BEGIN` / `COMMIT` / `ROLLBACK` with `FOR UPDATE` locking)
+
+### MongoDB (`hotel_nosql_db.service_requests`)
+Demonstrated via [`mongodb/operations_demo.js`](mongodb/operations_demo.js) and the Owner Portal's **Database Operations** tab:
+- Insert (`insertOne`, `insertMany`)
+- Find (`find`, `findOne` with projections)
+- Update (`updateOne`)
+- Delete (`deleteOne`)
+- Filtering (by `status`, `priority`, `category`, `room_no`, `reservation_id`)
+- Sorting (`sort({ created_at: -1 })`)
+- Counting (`countDocuments`)
+- Aggregation (`aggregate` pipelines)
+
+---
+
+## Testing
+
+The project uses Node.js's built-in test runner (`node --test`).
+
+- **Test Suite Files (`tests/`):**
+  - `validators.test.js` — Date, email, phone, integer, and overlap validators
+  - `api.test.js` — Health check, customers, rooms, reservations, reports, billing, and error handling
+  - `rbac_auth.test.js` — Owner/Customer login, registration, data isolation, CSRF, logout, and rate limiting
+  - `lifecycle_and_dbops.test.js`, `mysql_integration.test.js`, `mongodb_integration.test.js`, `qa_audit.test.js`
+
+- **Verified Test Execution (`npm test`):**
+  - Command: `npm test` (`node --test tests/validators.test.js tests/api.test.js tests/rbac_auth.test.js`)
+  - Result: **23 passed, 0 failed, 0 skipped**
+
+---
+
+## Security
+
+Implemented security controls in [`backend/src/middleware/authMiddleware.js`](backend/src/middleware/authMiddleware.js) and [`backend/src/services/authService.js`](backend/src/services/authService.js):
+- **Password Hashing:** Passwords are hashed with `bcryptjs` before storage in `app_users`.
+- **Session & Cookie Security:** Authentication uses signed HTTP-only cookies (`gs_token`) rather than `localStorage` tokens.
+- **CSRF Protection:** Double-submit CSRF validation (`gs_csrf` cookie + `X-CSRF-Token` header) is enforced on authenticated state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`).
+- **Role-Based Access Control (RBAC):** `requireAuth` and `requireRole('OWNER')` / `requireRole('CUSTOMER')` protect routes and enforce customer data isolation.
+- **Rate Limiting:** Sliding-window rate limiting on login/registration endpoints (`LOGIN_RATE_LIMIT_MAX`).
+- **Input Validation:** Request payloads and query parameters are validated in `backend/src/utils/validators.js` and controllers.
+- **Environment Variable Management:** Secrets and database credentials are loaded via `dotenv` from `backend/.env` (excluded from Git via `.gitignore`).
+
+---
+
+## Future Enhancements
+
+- Online payment gateway integration (e.g., Stripe / Razorpay)
+- Automated email and SMS booking confirmations
+- Downloadable PDF invoice generation
+- Customer ratings and review system
+- Advanced revenue and occupancy forecasting analytics
+- Native mobile application (Android / iOS)
+- Cloud deployment (Docker + managed MySQL & MongoDB)
+
+---
+
+## Contributors and Academic Information
+
+| Field | Details |
+| :--- | :--- |
+| **Team Members** | `<Member 1 Name>`, `<Member 2 Name>`, `<Member 3 Name>`, `<Member 4 Name>` |
+| **USNs** | `<USN 1>`, `<USN 2>`, `<USN 3>`, `<USN 4>` |
+| **Department** | Department of Artificial Intelligence & Data Science |
+| **College** | Siddaganga Institute of Technology (SIT) |
+| **Project Guide** | `<Guide Name>` |
+| **Academic Year** | `<Academic Year>` |
+
+---
+
+## License
+
+No license has been specified for this repository.
