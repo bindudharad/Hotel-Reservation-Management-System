@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Owner Portal — GrandStay Hotel Reservation Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62.5..125,500..800&family=JetBrains+Mono:wght@400;500;600&family=Jost:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    body.auth-pending .app-shell { opacity: 0; pointer-events: none; }
+    .owner-logout-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--bone);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .owner-logout-btn:hover {
+      background: rgba(255, 106, 92, 0.14);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .db-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: var(--raised);
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .db-status-pill.connected {
+      background: rgba(61, 196, 138, 0.14);
+      border-color: rgba(61, 196, 138, 0.4);
+      color: var(--ok);
+    }
+    .db-status-pill.unavailable {
+      background: rgba(255, 106, 92, 0.14);
+      border-color: rgba(255, 106, 92, 0.4);
+      color: var(--danger);
+    }
+    .db-ops-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .db-op-card {
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .db-op-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .db-op-category {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--iris);
+    }
+    .db-op-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--bone);
+      margin-top: 2px;
+    }
+    .db-op-purpose { font-size: 12.5px; color: var(--muted); }
+    .db-op-query {
+      background: var(--bg);
+      color: var(--bone);
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      padding: 10px 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .db-op-status {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .db-op-status.success {
+      background: rgba(61, 196, 138, 0.15);
+      color: var(--ok);
+    }
+    .db-op-status.error {
+      background: rgba(255, 106, 92, 0.15);
+      color: var(--danger);
+    }
+    .db-op-result {
+      background: var(--bg);
+      color: var(--bone);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .action-btn-group { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .btn-success { background: var(--ok); color: #0c0c0e; border-color: var(--ok); }
+  </style>
+</head>
+<body class="auth-pending">
+  <div class="ambient-guides" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="index.html" class="brand-left" title="Back to GrandStay Home">
+          <svg viewBox="0 0 34 34" aria-hidden="true" class="brand-svg">
+            <line x1="6" y1="2" x2="28" y2="2" stroke="currentColor" stroke-width="1.6"></line>
+            <g>
+              <line x1="17" y1="2" x2="17" y2="19" stroke="#8B82F0" stroke-width="1.6"></line>
+              <path d="M17 19 L25 25 L17 33 L9 25 Z" fill="#4B3FD1"></path>
+            </g>
+          </svg>
+          <div class="brand-text">
+            <div class="brand-title">GrandStay</div>
+            <div class="brand-sub">Owner Portal</div>
+          </div>
+        </a>
+        <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" type="button" aria-label="Collapse Sidebar" title="Collapse Sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Owner Navigation">
+        <a class="nav-home-link" href="index.html">
+          <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+          <span class="nav-label">Public Website</span>
+        </a>
+        <div class="nav-divider"></div>
+        <button class="nav-item active" data-section="dashboard" aria-current="page">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>
+          <span class="nav-label">Dashboard</span>
+        </button>
+        <button class="nav-item" data-section="rooms">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></span>
+          <span class="nav-label">Room Management</span>
+        </button>
+        <button class="nav-item" data-section="customers">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="nav-label">Customer Management</span>
+        </button>
+        <button class="nav-item" data-section="reservations">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+          <span class="nav-label">Reservations</span>
+        </button>
+        <button class="nav-item" data-section="billing">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+          <span class="nav-label">Billing</span>
+        </button>
+        <button class="nav-item" data-section="service-requests">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+          <span class="nav-label">Service Requests</span>
+        </button>
+        <button class="nav-item" data-section="db-ops">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span>
+          <span class="nav-label">Database Operations</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-profile">
+          <div class="user-avatar" id="ownerAvatar">OW</div>
+          <div class="user-info">
+            <div class="user-name" id="ownerUserName">GrandStay Owner</div>
+            <div class="user-role" id="ownerUserEmail">owner@grandstay.demo</div>
+          </div>
+        </div>
+        <div class="db-badge" id="dbStatusBadge">
+          <span class="status-led"></span>
+          <span class="db-label">MySQL + MongoDB</span>
+        </div>
+        <button type="button" class="owner-logout-btn" id="ownerLogoutBtn">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+          <div>
+            <h1 id="pageTitle">Dashboard</h1>
+            <p class="page-subtitle" id="pageSubtitle">Real-time hotel occupancy, bookings, and revenue overview</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-outline" id="refreshBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Refresh Data
+          </button>
+          <button class="btn btn-primary" id="quickBookBtn">+ New Reservation</button>
+        </div>
+      </header>
+
+      <div id="loadingBar" class="loading-bar hidden" aria-hidden="true"></div>
+      <div id="alertBanner" class="alert-banner hidden"></div>
+
+      <main class="content">
+        <!-- 1. DASHBOARD -->
+        <section id="section-dashboard" class="page-section active">
+          <div class="welcome-banner reveal-on-scroll">
+            <div class="welcome-content">
+              <div class="welcome-badge" id="welcomeDate">Loading date...</div>
+              <h2 class="welcome-heading" id="welcomeGreeting">Welcome back, Owner</h2>
+              <p class="welcome-text">Monitor live room inventory, manage check-in/check-out lifecycle, and track stay billing across your property.</p>
+            </div>
+            <div class="welcome-visual">
+              <img src="assets/images/lobby.jpg" alt="GrandStay Architectural Lobby" loading="lazy" />
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-grid--6">
+            <div class="kpi-card reveal-on-scroll">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Rooms</span>
+                <span class="kpi-icon kpi-icon-iris"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg></span>
+              </div>
+              <div class="kpi-value" id="kpiTotalRooms">—</div>
+            </div>
+            <div class="kpi-card kpi-success reveal-on-scroll">
+              <div class="kpi-top">
+                <span class="kpi-label">Available Rooms</span>
+                <span class="kpi-icon kpi-icon-green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </div>
+              <div class="kpi-value" id="kpiAvailableRooms">—</div>
+            </div>
+            <div class="kpi-card kpi-info reveal-on-scroll">
+              <div class="kpi-top">
+                <span class="kpi-label">Occupied Rooms</span>
+                <span class="kpi-icon kpi-icon-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/></svg></span>
+              </div>
+              <div class="kpi-value" id="kpiOccupiedRooms">—</div>
+              <div class="kpi-sub" id="kpiOccupancySub">Occupancy: —</div>
+            </div>
+            <div class="kpi-card reveal-on-scroll">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Customers</span>
+                <span class="kpi-icon kpi-icon-iris"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
+              </div>
+              <div class="kpi-value" id="kpiCustomers">—</div>
+            </div>
+            <div class="kpi-card reveal-on-scroll">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Reservations</span>
+                <span class="kpi-icon kpi-icon-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+              </div>
+              <div class="kpi-value" id="kpiReservations">—</div>
+            </div>
+            <div class="kpi-card kpi-accent reveal-on-scroll">
+              <div class="kpi-top">
+                <span class="kpi-label">Realized Revenue</span>
+                <span class="kpi-icon kpi-icon-gold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+              </div>
+              <div class="kpi-value" id="kpiRevenue">—</div>
+              <div class="kpi-sub" id="kpiRevenueSub">Confirmed: —</div>
+            </div>
+          </div>
+
+          <div class="two-col-grid" style="margin-bottom: 20px;">
+            <div class="card reveal-on-scroll">
+              <div class="card-header">
+                <h2>Room Occupancy Distribution</h2>
+                <span class="chip">Live MySQL</span>
+              </div>
+              <div class="chart-box" id="occupancyChart"></div>
+            </div>
+            <div class="card reveal-on-scroll">
+              <div class="card-header">
+                <h2>Revenue by Room Type</h2>
+                <span class="chip">Live MySQL</span>
+              </div>
+              <div class="chart-box" id="revenueChart"></div>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card reveal-on-scroll">
+              <div class="card-header"><h2>Recent Reservations</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>ID</th><th>Customer</th><th>Room</th><th>Dates</th><th>Bill</th><th>Status</th></tr>
+                  </thead>
+                  <tbody id="recentReservationsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card reveal-on-scroll">
+              <div class="card-header"><h2>Room Occupancy by Type</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Type</th><th>Total</th><th>Avail</th><th>Occ</th><th>Maint</th></tr>
+                  </thead>
+                  <tbody id="occupancyByTypeBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card reveal-on-scroll" style="grid-column: 1 / -1;">
+              <div class="card-header"><h2>Revenue Breakdown by Room Type</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Room Type</th><th>Reservations</th><th>Realized (CheckedOut)</th><th>Confirmed Pipeline</th><th>Total Booking Value</th></tr>
+                  </thead>
+                  <tbody id="dashboardRevenueByTypeBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. ROOM MANAGEMENT -->
+        <section id="section-rooms" class="page-section">
+          <div class="two-col-grid asymmetric">
+            <div class="card">
+              <div class="card-header"><h2>Add New Room</h2></div>
+              <form id="addRoomForm" class="form-stack">
+                <div class="form-group">
+                  <label for="newRoomNo">Room Number</label>
+                  <input type="number" id="newRoomNo" min="1" required placeholder="e.g. 205" />
+                </div>
+                <div class="form-group">
+                  <label for="newRoomType">Room Type</label>
+                  <select id="newRoomType" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="newRoomFloor">Floor</label>
+                  <input type="number" id="newRoomFloor" min="0" required placeholder="e.g. 2" />
+                </div>
+                <div class="form-group">
+                  <label for="newRoomStatus">Initial Status</label>
+                  <select id="newRoomStatus">
+                    <option value="Available">Available</option>
+                    <option value="Occupied">Occupied</option>
+                    <option value="Maintenance">Maintenance</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Add Room</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header wrap-header">
+                <h2>Room Inventory &amp; Date Availability</h2>
+                <div class="filter-row">
+                  <input type="search" id="roomSearchInput" placeholder="Search room #..." style="width: 140px;" />
+                  <select id="roomFilterType"><option value="">All Types</option></select>
+                  <select id="roomFilterStatus">
+                    <option value="">All Statuses</option>
+                    <option value="Available">Available</option>
+                    <option value="Occupied">Occupied</option>
+                    <option value="Maintenance">Maintenance</option>
+                  </select>
+                  <input type="date" id="availCheckIn" title="Check-in date" />
+                  <input type="date" id="availCheckOut" title="Check-out date" />
+                  <button type="button" class="btn btn-outline" id="checkRoomAvailBtn">Check Free</button>
+                  <button type="button" class="btn btn-ghost" id="resetRoomFilterBtn">Reset</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Room #</th><th>Type</th><th>Floor</th><th>Price / Night</th><th>Status</th><th>Update Status</th></tr>
+                  </thead>
+                  <tbody id="roomsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. CUSTOMER MANAGEMENT -->
+        <section id="section-customers" class="page-section">
+          <div class="two-col-grid asymmetric">
+            <div class="card">
+              <div class="card-header"><h2 id="customerFormTitle">Register Customer</h2></div>
+              <form id="customerForm" class="form-stack">
+                <input type="hidden" id="editCustomerId" />
+                <div class="form-group">
+                  <label for="custName">Full Name</label>
+                  <input type="text" id="custName" required placeholder="e.g. Meera Rao" />
+                </div>
+                <div class="form-group">
+                  <label for="custPhone">Phone Number</label>
+                  <input type="text" id="custPhone" required placeholder="e.g. 9845099887" />
+                </div>
+                <div class="form-group">
+                  <label for="custEmail">Email Address</label>
+                  <input type="email" id="custEmail" required placeholder="e.g. meera@example.com" />
+                </div>
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary" id="saveCustomerBtn">Register Customer</button>
+                  <button type="button" class="btn btn-ghost hidden" id="cancelEditCustomerBtn">Cancel</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header wrap-header">
+                <h2>Registered Customers</h2>
+                <div class="filter-row">
+                  <input type="search" id="customerSearchInput" placeholder="Search name, phone, email..." />
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th>Bookings</th><th>Actions</th></tr>
+                  </thead>
+                  <tbody id="customersTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. RESERVATIONS & CHECK-IN / CHECK-OUT -->
+        <section id="section-reservations" class="page-section">
+          <div class="stepper-card card" style="margin-bottom: 20px;">
+            <div class="stepper" id="reservationStepper">
+              <div class="step active" data-step="1"><span class="step-num">1</span><span class="step-txt">Customer</span></div>
+              <div class="step" data-step="2"><span class="step-num">2</span><span class="step-txt">Dates</span></div>
+              <div class="step" data-step="3"><span class="step-num">3</span><span class="step-txt">Room</span></div>
+              <div class="step" data-step="4"><span class="step-num">4</span><span class="step-txt">Review Bill</span></div>
+              <div class="step" data-step="5"><span class="step-num">5</span><span class="step-txt">Confirm</span></div>
+            </div>
+          </div>
+
+          <div class="two-col-grid asymmetric">
+            <div class="card">
+              <div class="card-header"><h2>New Reservation</h2></div>
+              <form id="reservationForm" class="form-stack">
+                <div class="form-group">
+                  <label for="resCustomer">Customer</label>
+                  <select id="resCustomer" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="resRoomType">Room Type (Optional Filter)</label>
+                  <select id="resRoomType"><option value="">All Room Types</option></select>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="resCheckIn">Check-In</label>
+                    <input type="date" id="resCheckIn" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="resCheckOut">Check-Out</label>
+                    <input type="date" id="resCheckOut" required />
+                  </div>
+                </div>
+                <button type="button" class="btn btn-outline" id="findFreeRoomsBtn">Find Available Rooms for Dates</button>
+                <div class="form-group">
+                  <label for="resRoom">Select Room</label>
+                  <select id="resRoom" required></select>
+                </div>
+                <div id="resEstimateBox" class="estimate-box hidden"></div>
+                <button type="submit" class="btn btn-primary">Confirm Booking</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header wrap-header">
+                <h2>Reservation History &amp; Lifecycle</h2>
+                <div class="filter-row">
+                  <select id="resStatusFilter">
+                    <option value="">All Statuses</option>
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="CheckedIn">CheckedIn</option>
+                    <option value="CheckedOut">CheckedOut</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                  <label class="checkbox-inline">
+                    <input type="checkbox" id="resCurrentMonthFilter" /> Current Month Only
+                  </label>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Res ID</th><th>Customer</th><th>Room</th><th>Check-In</th><th>Check-Out</th><th>Nights</th><th>Bill</th><th>Status</th><th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reservationsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. BILLING -->
+        <section id="section-billing" class="page-section">
+          <div class="card">
+            <div class="card-header wrap-header">
+              <h2>Customer Billing Ledger (<code>vw_customer_bill</code>)</h2>
+              <div class="filter-row">
+                <input type="search" id="billingSearchInput" placeholder="Filter by customer or room..." />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Res ID</th><th>Customer</th><th>Room</th><th>Room Type</th><th>Check-In</th><th>Check-Out</th><th>Nights</th><th>Rate/Night</th><th>Total Bill</th><th>Status</th><th>Invoice</th>
+                  </tr>
+                </thead>
+                <tbody id="billingTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. SERVICE REQUESTS (MongoDB) -->
+        <section id="section-service-requests" class="page-section">
+          <div class="two-col-grid asymmetric">
+            <div class="card">
+              <div class="card-header"><h2>Log Guest Service Request (MongoDB)</h2></div>
+              <form id="serviceRequestForm" class="form-stack">
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="srReservationId">Reservation ID</label>
+                    <input type="number" id="srReservationId" min="1" required value="6" />
+                  </div>
+                  <div class="form-group">
+                    <label for="srRoomNo">Room Number</label>
+                    <input type="number" id="srRoomNo" min="1" required value="102" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="srCategory">Category</label>
+                    <select id="srCategory" required>
+                      <option value="Housekeeping">Housekeeping</option>
+                      <option value="Room Service">Room Service</option>
+                      <option value="Maintenance">Maintenance</option>
+                      <option value="Concierge">Concierge</option>
+                      <option value="Laundry">Laundry</option>
+                      <option value="IT Support">IT Support</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="srPriority">Priority</label>
+                    <select id="srPriority" required>
+                      <option value="Low">Low</option>
+                      <option value="Medium" selected>Medium</option>
+                      <option value="High">High</option>
+                      <option value="Urgent">Urgent</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="srDescription">Description</label>
+                  <input type="text" id="srDescription" required minlength="3" maxlength="500" placeholder="e.g. Request for extra towels" />
+                </div>
+                <button type="submit" class="btn btn-primary">Create Service Request</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header wrap-header">
+                <h2>Guest Service Requests (<code>hotel_nosql_db.service_requests</code>)</h2>
+                <div class="filter-row">
+                  <select id="srStatusFilter">
+                    <option value="">All Statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Request ID</th><th>Res / Room</th><th>Category</th><th>Description</th><th>Priority</th><th>Status</th><th>Action</th></tr>
+                  </thead>
+                  <tbody id="serviceRequestsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. DATABASE OPERATIONS -->
+        <section id="section-db-ops" class="page-section">
+          <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header wrap-header">
+              <h2>Hybrid Database Health &amp; Architecture Status</h2>
+              <div class="filter-row" id="dbHealthPills">
+                <span class="db-status-pill" id="mysqlHealthPill">MySQL: Checking...</span>
+                <span class="db-status-pill" id="mongoHealthPill">MongoDB: Checking...</span>
+                <button type="button" class="btn btn-outline btn-sm" id="checkDbHealthBtn">Check Connections</button>
+              </div>
+            </div>
+            <p style="font-size:13.5px;color:var(--muted);">
+              Predefined, parameterized DBMS demonstrations. MySQL DDL/DML/Transaction demos run safely inside <code>hotel_dbms_demo</code>.
+            </p>
+          </div>
+
+          <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header wrap-header">
+              <h2>MySQL Operations (<code>hotel_reservation_db</code> / <code>hotel_dbms_demo</code>)</h2>
+              <span class="chip">10 Categories</span>
+            </div>
+            <div id="mysqlOpsContainer" class="db-ops-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header wrap-header">
+              <h2>MongoDB Operations (<code>hotel_nosql_db.service_requests</code>)</h2>
+              <span class="chip">8 Categories</span>
+            </div>
+            <div id="mongoOpsContainer" class="db-ops-grid"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal for Customer History / Invoice -->
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Details</h3>
+        <button class="modal-close" id="modalCloseBtn">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/owner.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

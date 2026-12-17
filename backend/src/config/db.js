@@ -43,4 +43,22 @@ const poolConfig = {
 
 const pool = mysql.createPool(poolConfig);
 
-module.exports = { pool };
+async function checkMysqlHealth() {
+  const database = process.env.MYSQL_DATABASE || 'hotel_reservation_db';
+  try {
+    const [rows] = await pool.query('SELECT DATABASE() AS db, VERSION() AS version');
+    return {
+      status: 'connected',
+      database: rows[0]?.db || database,
+      version: rows[0]?.version || 'MySQL 8.x'
+    };
+  } catch (err) {
+    return {
+      status: 'unavailable',
+      database,
+      error: err.code || err.message
+    };
+  }
+}
+
+module.exports = { pool, checkMysqlHealth };

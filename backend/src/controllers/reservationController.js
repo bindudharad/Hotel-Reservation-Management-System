@@ -1,6 +1,17 @@
 const { pool } = require('../config/db');
 const { isPositiveInt, isCheckOutAfterCheckIn } = require('../utils/validators');
 
+const VALID_STATUS_TRANSITIONS = {
+  Confirmed: ['CheckedIn', 'Cancelled'],
+  CheckedIn: ['CheckedOut'],
+  CheckedOut: [],
+  Cancelled: []
+};
+
+function isValidStatusTransition(fromStatus, toStatus) {
+  return (VALID_STATUS_TRANSITIONS[fromStatus] || []).includes(toStatus);
+}
+
 async function getReservations(req, res, next) {
   try {
     const { status, month } = req.query;
@@ -36,7 +47,18 @@ async function getReservations(req, res, next) {
 }
 
 async function createReservation(req, res, next) {
-  const { customer_id, room_no, check_in, check_out } = req.body;
+  const { room_no, check_in, check_out } = req.body;
+  let customer_id = req.body.customer_id;
+
+  if (req.user && req.user.role === 'CUSTOMER') {
+    if (customer_id !== undefined && Number(customer_id) !== Number(req.user.customer_id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. Customers can only book for their own account.'
+      });
+    }
+    customer_id = req.user.customer_id;
+  }
 
   if (!isPositiveInt(customer_id)) {
     return res.status(400).json({ success: false, message: 'Valid customer_id is required.' });
@@ -135,25 +157,204 @@ async function createReservation(req, res, next) {
   }
 }
 
-async function cancelReservation(req, res, next) {
-  try {
-    const resId = Number(req.params.id);
-    if (!isPositiveInt(resId)) {
-      return res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
-    }
+async function checkInReservation(req, res, next) {
+  const resId = Number(req.params.id);
+  if (!isPositiveInt(resId)) {
+    return res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
+  }
 
-    const [existing] = await pool.query('SELECT res_id, status FROM Reservation WHERE res_id = ?', [resId]);
+  let conn;
+  try {
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    const [existing] = await conn.query(
+      'SELECT res_id, room_no, status FROM Reservation WHERE res_id = ? FOR UPDATE',
+      [resId]
+    );
     if (existing.length === 0) {
+      await conn.rollback();
       return res.status(404).json({ success: false, message: 'Reservation not found.' });
     }
-    if (existing[0].status === 'Cancelled') {
-      return res.status(400).json({ success: false, message: 'Reservation is already cancelled.' });
+
+    const current = existing[0];
+    if (!isValidStatusTransition(current.status, 'CheckedIn')) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `Cannot check in Reservation #${resId} from status '${current.status}'. Only Confirmed reservations can be checked in.`
+      });
     }
 
-    await pool.query("UPDATE Reservation SET status = 'Cancelled' WHERE res_id = ?", [resId]);
-    res.json({ success: true, message: `Reservation #${resId} cancelled successfully.` });
+    const [rooms] = await conn.query(
+      'SELECT room_no, status FROM Room WHERE room_no = ? FOR UPDATE',
+      [current.room_no]
+    );
+    if (rooms.length > 0 && rooms[0].status === 'Maintenance') {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `Room ${current.room_no} is under Maintenance and cannot be checked in.`
+      });
+    }
+
+    const [activeCheckIns] = await conn.query(
+      "SELECT res_id FROM Reservation WHERE room_no = ? AND status = 'CheckedIn' AND res_id <> ?",
+      [current.room_no, resId]
+    );
+    if (activeCheckIns.length > 0) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `Room ${current.room_no} already has an active CheckedIn reservation (#${activeCheckIns[0].res_id}).`
+      });
+    }
+
+    await conn.query("UPDATE Reservation SET status = 'CheckedIn' WHERE res_id = ?", [resId]);
+    await conn.query("UPDATE Room SET status = 'Occupied' WHERE room_no = ?", [current.room_no]);
+    await conn.commit();
+
+    res.json({
+      success: true,
+      message: `Reservation #${resId} checked in successfully. Room ${current.room_no} marked Occupied.`,
+      data: { res_id: resId, room_no: current.room_no, status: 'CheckedIn' }
+    });
   } catch (err) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch (_) {
+        // ignore rollback error
+      }
+    }
     next(err);
+  } finally {
+    if (conn) conn.release();
+  }
+}
+
+async function checkOutReservation(req, res, next) {
+  const resId = Number(req.params.id);
+  if (!isPositiveInt(resId)) {
+    return res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
+  }
+
+  let conn;
+  try {
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    const [existing] = await conn.query(
+      'SELECT res_id, room_no, status FROM Reservation WHERE res_id = ? FOR UPDATE',
+      [resId]
+    );
+    if (existing.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Reservation not found.' });
+    }
+
+    const current = existing[0];
+    if (!isValidStatusTransition(current.status, 'CheckedOut')) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `Cannot check out Reservation #${resId} from status '${current.status}'. Only CheckedIn reservations can be checked out.`
+      });
+    }
+
+    const [rooms] = await conn.query(
+      'SELECT room_no, status FROM Room WHERE room_no = ? FOR UPDATE',
+      [current.room_no]
+    );
+
+    await conn.query("UPDATE Reservation SET status = 'CheckedOut' WHERE res_id = ?", [resId]);
+
+    const [otherCheckedIn] = await conn.query(
+      "SELECT res_id FROM Reservation WHERE room_no = ? AND status = 'CheckedIn' AND res_id <> ?",
+      [current.room_no, resId]
+    );
+    if (otherCheckedIn.length === 0 && rooms.length > 0 && rooms[0].status !== 'Maintenance') {
+      await conn.query("UPDATE Room SET status = 'Available' WHERE room_no = ?", [current.room_no]);
+    }
+
+    await conn.commit();
+
+    res.json({
+      success: true,
+      message: `Reservation #${resId} checked out successfully. Room ${current.room_no} marked Available.`,
+      data: { res_id: resId, room_no: current.room_no, status: 'CheckedOut' }
+    });
+  } catch (err) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch (_) {
+        // ignore rollback error
+      }
+    }
+    next(err);
+  } finally {
+    if (conn) conn.release();
+  }
+}
+
+async function cancelReservation(req, res, next) {
+  const resId = Number(req.params.id);
+  if (!isPositiveInt(resId)) {
+    return res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
+  }
+
+  let conn;
+  try {
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    const [existing] = await conn.query(
+      'SELECT res_id, customer_id, status FROM Reservation WHERE res_id = ? FOR UPDATE',
+      [resId]
+    );
+    if (existing.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Reservation not found.' });
+    }
+    if (req.user && req.user.role === 'CUSTOMER' && Number(existing[0].customer_id) !== Number(req.user.customer_id)) {
+      await conn.rollback();
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. You can only cancel your own reservations.'
+      });
+    }
+    if (existing[0].status === 'Cancelled') {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Reservation is already cancelled.' });
+    }
+    if (!isValidStatusTransition(existing[0].status, 'Cancelled')) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `Cannot cancel Reservation #${resId} with status '${existing[0].status}'. Only Confirmed reservations can be cancelled.`
+      });
+    }
+
+    await conn.query("UPDATE Reservation SET status = 'Cancelled' WHERE res_id = ? AND status = 'Confirmed'", [resId]);
+    await conn.commit();
+
+    res.json({
+      success: true,
+      message: `Reservation #${resId} cancelled successfully.`,
+      data: { res_id: resId, status: 'Cancelled' }
+    });
+  } catch (err) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch (_) {
+        // ignore rollback error
+      }
+    }
+    next(err);
+  } finally {
+    if (conn) conn.release();
   }
 }
 
@@ -168,6 +369,12 @@ async function getBillByReservation(req, res, next) {
     if (rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Reservation bill not found.' });
     }
+    if (req.user && req.user.role === 'CUSTOMER' && Number(rows[0].customer_id) !== Number(req.user.customer_id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. You can only view your own invoices.'
+      });
+    }
 
     res.json({ success: true, data: rows[0] });
   } catch (err) {
@@ -176,8 +383,12 @@ async function getBillByReservation(req, res, next) {
 }
 
 module.exports = {
+  VALID_STATUS_TRANSITIONS,
+  isValidStatusTransition,
   getReservations,
   createReservation,
+  checkInReservation,
+  checkOutReservation,
   cancelReservation,
   getBillByReservation
 };

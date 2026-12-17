@@ -7,7 +7,11 @@ const { apiNotFoundHandler, errorHandler } = require('./middleware/errorHandler'
 const app = express();
 
 const allowedOrigin = process.env.CORS_ORIGIN || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-app.use(cors({ origin: allowedOrigin }));
+app.use(cors({
+  origin: allowedOrigin,
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'X-CSRF-Token']
+}));
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');

@@ -1,0 +1,15 @@
+Query 8: Reservations for Current Month
+=======================================
+
++--------+---------------+---------+-----------------+------------+------------+------------+
+| res_id | customer_name | room_no | type_name       | check_in   | check_out  | status     |
++--------+---------------+---------+-----------------+------------+------------+------------+
+| 5      | Vikram Joshi  | 204     | Deluxe          | 2026-12-10 | 2026-12-12 | CheckedOut |
+| 6      | Aarav Sharma  | 102     | Standard        | 2026-12-15 | 2026-12-18 | CheckedIn  |
+| 7      | Priya Nair    | 202     | Deluxe          | 2026-12-16 | 2026-12-19 | CheckedIn  |
+| 8      | Sneha Reddy   | 101     | Standard        | 2026-12-18 | 2026-12-21 | Cancelled  |
+| 9      | Rohan Verma   | 302     | Executive Suite | 2026-12-19 | 2026-12-23 | Confirmed  |
+| 10     | Aarav Sharma  | 201     | Deluxe          | 2026-12-21 | 2026-12-24 | Confirmed  |
+| 11     | Karthik Rao   | 301     | Executive Suite | 2026-12-24 | 2026-12-26 | Confirmed  |
++--------+---------------+---------+-----------------+------------+------------+------------+
+(7 row(s))

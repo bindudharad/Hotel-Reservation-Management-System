@@ -1,0 +1,12 @@
+Query 3: Number of Reservations per Room Type (GROUP BY)
+========================================================
+
++---------+--------------------+--------------------+
+| type_id | type_name          | total_reservations |
++---------+--------------------+--------------------+
+| 2       | Deluxe             | 4                  |
+| 3       | Executive Suite    | 3                  |
+| 1       | Standard           | 3                  |
+| 4       | Presidential Suite | 1                  |
++---------+--------------------+--------------------+
+(4 row(s))

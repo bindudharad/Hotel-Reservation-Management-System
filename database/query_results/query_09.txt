@@ -1,0 +1,12 @@
+Query 9: Rooms Priced Above Average (Subquery)
+==============================================
+
++---------+--------------------+-------+-----------------+-----------+
+| room_no | type_name          | floor | price_per_night | status    |
++---------+--------------------+-------+-----------------+-----------+
+| 401     | Presidential Suite | 4     | 7500.00         | Available |
+| 402     | Presidential Suite | 4     | 7500.00         | Available |
+| 301     | Executive Suite    | 3     | 6500.00         | Available |
+| 302     | Executive Suite    | 3     | 6500.00         | Available |
++---------+--------------------+-------+-----------------+-----------+
+(4 row(s))

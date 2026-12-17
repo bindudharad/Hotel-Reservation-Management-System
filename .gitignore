@@ -4,3 +4,4 @@ backend/.env
 *.log
 .DS_Store
 Thumbs.db
+*_Submission.zip

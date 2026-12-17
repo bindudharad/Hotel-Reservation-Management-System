@@ -3,10 +3,27 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 
 const { pool } = require('../backend/src/config/db');
+const { createSessionToken } = require('../backend/src/services/authService');
 const app = require('../backend/src/app');
 
 let server;
 let baseUrl;
+let ownerCookie;
+let ownerCsrf;
+
+const originalFetch = global.fetch;
+function authFetch(url, options = {}) {
+  const method = String(options.method || 'GET').toUpperCase();
+  const needsCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+  return originalFetch(url, {
+    ...options,
+    headers: {
+      Cookie: ownerCookie,
+      ...(needsCsrf ? { 'X-CSRF-Token': ownerCsrf } : {}),
+      ...(options.headers || {})
+    }
+  });
+}
 
 // Stubbed query handler so API routes, validation, transactions, and error handling
 // can be thoroughly verified even without live MySQL credentials in CI/local env.
@@ -25,6 +42,15 @@ function setMockPool(queryHandler, connQueryHandler) {
 }
 
 test.before(async () => {
+  const sess = createSessionToken({
+    id: 'owner-test',
+    role: 'OWNER',
+    email: 'owner@grandstay.demo',
+    name: 'Test Owner',
+    customer_id: null
+  });
+  ownerCsrf = sess.csrfToken;
+  ownerCookie = `gs_token=${encodeURIComponent(sess.token)}; gs_csrf=${encodeURIComponent(sess.csrfToken)}`;
   await new Promise((resolve) => {
     server = http.createServer(app);
     server.listen(0, '127.0.0.1', () => {
@@ -44,7 +70,7 @@ test.after(async () => {
 });
 
 test('GET /api/health returns 200 OK', async () => {
-  const res = await fetch(`${baseUrl}/api/health`);
+  const res = await authFetch(`${baseUrl}/api/health`);
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.success, true);
@@ -52,7 +78,7 @@ test('GET /api/health returns 200 OK', async () => {
 
 test('POST /api/customers validates input and handles duplicate email/phone (409)', async () => {
   // Invalid email -> 400
-  const badRes = await fetch(`${baseUrl}/api/customers`, {
+  const badRes = await authFetch(`${baseUrl}/api/customers`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: 'Test User', phone: '9845011223', email: 'bad-email' })
@@ -65,7 +91,7 @@ test('POST /api/customers validates input and handles duplicate email/phone (409
     err.code = 'ER_DUP_ENTRY';
     throw err;
   });
-  const dupRes = await fetch(`${baseUrl}/api/customers`, {
+  const dupRes = await authFetch(`${baseUrl}/api/customers`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: 'Aarav', phone: '9845011223', email: 'aarav.sharma@example.com' })
@@ -77,7 +103,7 @@ test('POST /api/customers validates input and handles duplicate email/phone (409
     if (sql.startsWith('INSERT INTO Customer')) return [{ insertId: 8 }];
     return [[{ customer_id: 8, name: 'Meera Rao', phone: '9845099887', email: 'meera@example.com' }]];
   });
-  const okRes = await fetch(`${baseUrl}/api/customers`, {
+  const okRes = await authFetch(`${baseUrl}/api/customers`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: 'Meera Rao', phone: '9845099887', email: 'meera@example.com' })
@@ -88,7 +114,7 @@ test('POST /api/customers validates input and handles duplicate email/phone (409
 });
 
 test('POST /api/rooms creates a room and rejects invalid floor/room_no', async () => {
-  const badRes = await fetch(`${baseUrl}/api/rooms`, {
+  const badRes = await authFetch(`${baseUrl}/api/rooms`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ room_no: -5, type_id: 1, floor: 1 })
@@ -100,7 +126,7 @@ test('POST /api/rooms creates a room and rejects invalid floor/room_no', async (
     if (sql.startsWith('INSERT INTO Room')) return [{ affectedRows: 1 }];
     return [[{ room_no: 205, type_id: 2, type_name: 'Deluxe', floor: 2, price_per_night: '4000.00', status: 'Available' }]];
   });
-  const okRes = await fetch(`${baseUrl}/api/rooms`, {
+  const okRes = await authFetch(`${baseUrl}/api/rooms`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ room_no: 205, type_id: 2, floor: 2, status: 'Available' })
@@ -112,7 +138,7 @@ test('POST /api/rooms creates a room and rejects invalid floor/room_no', async (
 
 test('POST /api/reservations enforces check_out > check_in, maintenance guard, double-booking guard, and succeeds when free', async () => {
   // 1. Invalid dates -> 400
-  const invalidDateRes = await fetch(`${baseUrl}/api/reservations`, {
+  const invalidDateRes = await authFetch(`${baseUrl}/api/reservations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ customer_id: 1, room_no: 101, check_in: '2026-12-15', check_out: '2026-12-12' })
@@ -125,7 +151,7 @@ test('POST /api/reservations enforces check_out > check_in, maintenance guard, d
     if (sql.includes('FROM Room WHERE room_no')) return [[{ room_no: 104, status: 'Maintenance' }]];
     return [[]];
   });
-  const maintRes = await fetch(`${baseUrl}/api/reservations`, {
+  const maintRes = await authFetch(`${baseUrl}/api/reservations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ customer_id: 1, room_no: 104, check_in: '2026-12-20', check_out: '2026-12-22' })
@@ -139,7 +165,7 @@ test('POST /api/reservations enforces check_out > check_in, maintenance guard, d
     if (sql.includes('FROM Reservation')) return [[{ res_id: 5, check_in: '2026-12-02', check_out: '2026-12-05' }]];
     return [[]];
   });
-  const overlapRes = await fetch(`${baseUrl}/api/reservations`, {
+  const overlapRes = await authFetch(`${baseUrl}/api/reservations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ customer_id: 1, room_no: 102, check_in: '2026-12-03', check_out: '2026-12-06' })
@@ -166,7 +192,7 @@ test('POST /api/reservations enforces check_out > check_in, maintenance guard, d
     }
     return [[]];
   });
-  const okRes = await fetch(`${baseUrl}/api/reservations`, {
+  const okRes = await authFetch(`${baseUrl}/api/reservations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ customer_id: 1, room_no: 103, check_in: '2026-12-20', check_out: '2026-12-22' })
@@ -177,11 +203,11 @@ test('POST /api/reservations enforces check_out > check_in, maintenance guard, d
 });
 
 test('GET /api/rooms with date range validates check_out > check_in and handles empty results', async () => {
-  const badRes = await fetch(`${baseUrl}/api/rooms?check_in=2026-12-15&check_out=2026-12-15`);
+  const badRes = await authFetch(`${baseUrl}/api/rooms?check_in=2026-12-15&check_out=2026-12-15`);
   assert.equal(badRes.status, 400);
 
   setMockPool(async () => [[]]);
-  const emptyRes = await fetch(`${baseUrl}/api/rooms?check_in=2026-12-12&check_out=2026-12-15`);
+  const emptyRes = await authFetch(`${baseUrl}/api/rooms?check_in=2026-12-12&check_out=2026-12-15`);
   assert.equal(emptyRes.status, 200);
   const body = await emptyRes.json();
   assert.deepEqual(body.data, []);
@@ -189,20 +215,20 @@ test('GET /api/rooms with date range validates check_out > check_in and handles 
 
 test('PATCH /api/reservations/:id/cancel handles not found and valid cancellation', async () => {
   setMockPool(async () => [[]]);
-  const notFound = await fetch(`${baseUrl}/api/reservations/999/cancel`, { method: 'PATCH' });
+  const notFound = await authFetch(`${baseUrl}/api/reservations/999/cancel`, { method: 'PATCH' });
   assert.equal(notFound.status, 404);
 
   setMockPool(async (sql) => {
     if (sql.startsWith('SELECT res_id')) return [[{ res_id: 10, status: 'Confirmed' }]];
     return [{ affectedRows: 1 }];
   });
-  const ok = await fetch(`${baseUrl}/api/reservations/10/cancel`, { method: 'PATCH' });
+  const ok = await authFetch(`${baseUrl}/api/reservations/10/cancel`, { method: 'PATCH' });
   assert.equal(ok.status, 200);
 });
 
 test('GET /api/reports returns all structured report datasets', async () => {
   setMockPool(async () => [[]]);
-  const res = await fetch(`${baseUrl}/api/reports`);
+  const res = await authFetch(`${baseUrl}/api/reports`);
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok('room_type_report' in body.data);
@@ -219,7 +245,7 @@ test('GET /api/rooms supports search parameter and GET /api/dashboard returns re
     capturedParams = params || [];
     return [[{ room_no: 201, type_name: 'Deluxe', floor: 2, price_per_night: '4000.00', status: 'Available' }]];
   });
-  const roomRes = await fetch(`${baseUrl}/api/rooms?search=201`);
+  const roomRes = await authFetch(`${baseUrl}/api/rooms?search=201`);
   assert.equal(roomRes.status, 200);
   assert.ok(capturedParams.includes('%201%'));
 
@@ -238,7 +264,7 @@ test('GET /api/rooms supports search parameter and GET /api/dashboard returns re
     }
     return [[]];
   });
-  const dashRes = await fetch(`${baseUrl}/api/dashboard`);
+  const dashRes = await authFetch(`${baseUrl}/api/dashboard`);
   assert.equal(dashRes.status, 200);
   const dashBody = await dashRes.json();
   assert.equal(dashBody.data.operational_rooms, 11);
@@ -261,7 +287,7 @@ test('GET /api/rooms supports search parameter and GET /api/dashboard returns re
     }
     return [[]];
   });
-  const zeroRes = await fetch(`${baseUrl}/api/dashboard`);
+  const zeroRes = await authFetch(`${baseUrl}/api/dashboard`);
   assert.equal(zeroRes.status, 200);
   const zeroBody = await zeroRes.json();
   assert.equal(zeroBody.data.operational_rooms, 0);
@@ -270,11 +296,11 @@ test('GET /api/rooms supports search parameter and GET /api/dashboard returns re
 
 test('GET /api/reservations/:id/bill and unknown /api/* route handling', async () => {
   setMockPool(async () => [[{ res_id: 4, customer_name: 'Ananya Kulkarni', total_bill: '52500.00' }]]);
-  const billRes = await fetch(`${baseUrl}/api/reservations/4/bill`);
+  const billRes = await authFetch(`${baseUrl}/api/reservations/4/bill`);
   assert.equal(billRes.status, 200);
   const billBody = await billRes.json();
   assert.equal(billBody.data.total_bill, '52500.00');
 
-  const notFoundRes = await fetch(`${baseUrl}/api/does-not-exist`);
+  const notFoundRes = await authFetch(`${baseUrl}/api/does-not-exist`);
   assert.equal(notFoundRes.status, 404);
 });

@@ -9,6 +9,7 @@ The database is designed in **Third Normal Form (3NF)** using four core tables t
 | `Room` | Stores physical rooms, floor, and operational status | `room_no` | `type_id` → `RoomType(type_id)` |
 | `Customer` | Stores guest contact details | `customer_id` | — |
 | `Reservation` | Stores bookings, stay dates, and booking lifecycle | `res_id` | `customer_id` → `Customer(customer_id)`, `room_no` → `Room(room_no)` |
+| `app_users` | Stores persistent bcrypt-hashed login accounts (`OWNER` / `CUSTOMER`) via `auth_migration.sql` | `user_id` | `customer_id` → `Customer(customer_id)` (nullable, `UNIQUE`) |
 
 ---
 
@@ -52,3 +53,66 @@ The official 4-table academic schema (`RoomType`, `Room`, `Customer`, `Reservati
   - `idx_res_room_dates` on `Reservation(room_no, status, check_in, check_out)` for fast date-overlap availability checks.
   - `idx_res_customer` on `Reservation(customer_id)` for fast customer history lookups.
   - `idx_res_checkin` on `Reservation(check_in)` for monthly reservation queries.
+
+
+---
+
+## 5. Hybrid Secondary Database: MongoDB (`hotel_nosql_db`)
+
+To demonstrate polyglot/hybrid DBMS architecture without disturbing or duplicating relational hotel transactions, **MongoDB** is integrated as a secondary NoSQL document store dedicated exclusively to **Guest Service Requests**.
+
+### Database & Collection Boundary
+- **MySQL 8.0 (`hotel_reservation_db`):** Owns all core transactional entities (`RoomType`, `Room`, `Customer`, `Reservation`) and billing (`vw_customer_bill`).
+- **MongoDB (`hotel_nosql_db`):** Owns a single collection, `service_requests`, linked logically via `reservation_id` and `room_no`.
+
+### `service_requests` Document Schema (`$jsonSchema` Validated)
+```json
+{
+  "request_id": "SR1001",
+  "reservation_id": 6,
+  "room_no": 102,
+  "category": "Housekeeping",
+  "description": "Request for extra towels and hypoallergenic pillows",
+  "priority": "Medium",
+  "status": "Pending",
+  "created_at": "2026-12-16T00:00:00.000Z",
+  "updated_at": "2026-12-16T00:00:00.000Z"
+}
+```
+
+- **Allowed `category` values:** `Housekeeping`, `Room Service`, `Maintenance`, `Concierge`, `Laundry`, `IT Support`.
+- **Allowed `priority` values:** `Low`, `Medium`, `High`, `Urgent`.
+- **Allowed `status` values:** `Pending`, `In Progress`, `Completed`, `Cancelled`.
+
+### MongoDB Indexes
+| Index Name | Keys | Options | Purpose |
+| :--- | :--- | :--- | :--- |
+| `uq_service_request_id` | `{ request_id: 1 }` | `unique: true` | Guarantees unique service request IDs |
+| `idx_sr_status_priority_created` | `{ status: 1, priority: 1, created_at: -1 }` | — | Fast filtering & sorting of pending/urgent tickets |
+| `idx_sr_room_reservation` | `{ room_no: 1, reservation_id: 1 }` | — | Fast lookup of requests by room or booking |
+
+---
+
+## 6. Consistent Rule: Room Status vs. Reservation Status
+- **Source of Truth for Date-Range Availability:** The `Reservation` table (`status <> 'Cancelled'` with `check_in < req_check_out AND check_out > req_check_in`) governs date-specific room availability and live dashboard occupancy.
+### Physical Operational State (`Room.status`)
+  - `Maintenance` rooms cannot be booked (`409 Conflict`) and cannot be checked into.
+  - Checking in a `Confirmed` reservation (`PATCH /api/reservations/:id/check-in`) atomically sets `Reservation.status = 'CheckedIn'` and `Room.status = 'Occupied'`.
+  - Checking out a `CheckedIn` reservation (`PATCH /api/reservations/:id/check-out`) atomically sets `Reservation.status = 'CheckedOut'` and restores `Room.status = 'Available'` (unless the room is under `Maintenance`).
+  - Manual room status updates (`PATCH /api/rooms/:roomNo/status`, `PUT /api/rooms/:roomNo`, `POST /api/rooms`) reject setting a room to `Occupied` without an active `CheckedIn` reservation (`409 Conflict`), and reject marking a room `Maintenance` or `Available` while a guest is actively `CheckedIn` (`409 Conflict`).
+
+---
+
+## 8. Persistent Authentication Table (`app_users`)
+Added non-destructively by [`database/auth_migration.sql`](../database/auth_migration.sql) and seeded idempotently by [`database/seed_auth.js`](../database/seed_auth.js):
+- `user_id` (`INT AUTO_INCREMENT PRIMARY KEY`)
+- `email` (`VARCHAR(100) UNIQUE NOT NULL`)
+- `password_hash` (`VARCHAR(255) NOT NULL` — `bcryptjs` 10 rounds)
+- `role` (`ENUM('OWNER', 'CUSTOMER') NOT NULL DEFAULT 'CUSTOMER'`)
+- `customer_id` (`INT NULL UNIQUE` FK → `Customer(customer_id) ON UPDATE CASCADE ON DELETE RESTRICT`)
+- `created_at`, `updated_at` (`TIMESTAMP`)
+
+---
+
+## 7. Isolated MySQL DBMS Operations Demo (`hotel_dbms_demo`)
+The script [`database/operations_demo.sql`](../database/operations_demo.sql) demonstrates DDL (`CREATE DATABASE`, `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`), DML (`INSERT`, `UPDATE`, `DELETE`), DQL (`SELECT`, `WHERE`, `ORDER BY`, `DISTINCT`), JOINs (`INNER`, `LEFT`, `RIGHT`), Aggregates (`GROUP BY`, `HAVING`, `COUNT/SUM/AVG/MIN/MAX`), Subqueries, Views, Constraints, Indexes, and Transactions (`START TRANSACTION`, `COMMIT`, `ROLLBACK`) exclusively inside the isolated `hotel_dbms_demo` database so production records in `hotel_reservation_db` are never altered.

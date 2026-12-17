@@ -4,10 +4,27 @@ const http = require('node:http');
 const os = require('node:os');
 
 const { pool } = require('../backend/src/config/db');
+const { createSessionToken } = require('../backend/src/services/authService');
 const app = require('../backend/src/app');
 
 let server;
 let baseUrl;
+let ownerCookie;
+let ownerCsrf;
+
+const originalFetch = global.fetch;
+function authFetch(url, options = {}) {
+  const method = String(options.method || 'GET').toUpperCase();
+  const needsCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+  return originalFetch(url, {
+    ...options,
+    headers: {
+      Cookie: ownerCookie,
+      ...(needsCsrf ? { 'X-CSRF-Token': ownerCsrf } : {}),
+      ...(options.headers || {})
+    }
+  });
+}
 
 const originalQuery = pool.query.bind(pool);
 const originalGetConnection = pool.getConnection.bind(pool);
@@ -24,6 +41,15 @@ function setMockPool(queryHandler, connQueryHandler) {
 }
 
 test.before(async () => {
+  const sess = createSessionToken({
+    id: 'owner-qa',
+    role: 'OWNER',
+    email: 'owner@grandstay.demo',
+    name: 'QA Owner',
+    customer_id: null
+  });
+  ownerCsrf = sess.csrfToken;
+  ownerCookie = `gs_token=${encodeURIComponent(sess.token)}; gs_csrf=${encodeURIComponent(sess.csrfToken)}`;
   await new Promise((resolve) => {
     server = http.createServer(app);
     server.listen(0, '127.0.0.1', () => {
@@ -51,14 +77,14 @@ test('QA-SEC-01: SQL injection payload in customer search is safely parameterize
     return [[]];
   });
   const payload = "' OR '1'='1";
-  const res = await fetch(`${baseUrl}/api/customers?search=${encodeURIComponent(payload)}`);
+  const res = await authFetch(`${baseUrl}/api/customers?search=${encodeURIComponent(payload)}`);
   assert.equal(res.status, 200);
   assert.ok(capturedSql.includes('LIKE ?'));
   assert.equal(capturedParams[0], `%${payload}%`);
 });
 
 test('QA-SEC-02: Malformed JSON returns 400 without exposing stack trace', async () => {
-  const res = await fetch(`${baseUrl}/api/customers`, {
+  const res = await authFetch(`${baseUrl}/api/customers`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{bad json'
@@ -75,7 +101,7 @@ test('QA-SEC-03: Database connection error (ER_ACCESS_DENIED_ERROR) returns 503 
     err.code = 'ER_ACCESS_DENIED_ERROR';
     throw err;
   });
-  const res = await fetch(`${baseUrl}/api/dashboard`);
+  const res = await authFetch(`${baseUrl}/api/dashboard`);
   assert.equal(res.status, 503);
   const body = await res.json();
   assert.equal(body.success, false);
@@ -85,7 +111,7 @@ test('QA-SEC-03: Database connection error (ER_ACCESS_DENIED_ERROR) returns 503 
 test('QA-SEC-04: Oversized customer name (>100 chars) should be rejected with 400', async () => {
   setMockPool(async () => [{ insertId: 99 }]);
   const longName = 'A'.repeat(150);
-  const res = await fetch(`${baseUrl}/api/customers`, {
+  const res = await authFetch(`${baseUrl}/api/customers`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: longName, phone: '9845099999', email: 'long@example.com' })
@@ -135,12 +161,12 @@ test('QA-CONC-01: Concurrent overlapping bookings for same room allow only 1 suc
   });
 
   const [r1, r2] = await Promise.all([
-    fetch(`${baseUrl}/api/reservations`, {
+    authFetch(`${baseUrl}/api/reservations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ customer_id: 1, room_no: 103, check_in: '2026-12-20', check_out: '2026-12-23' })
     }),
-    fetch(`${baseUrl}/api/reservations`, {
+    authFetch(`${baseUrl}/api/reservations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ customer_id: 2, room_no: 103, check_in: '2026-12-21', check_out: '2026-12-24' })
@@ -152,7 +178,7 @@ test('QA-CONC-01: Concurrent overlapping bookings for same room allow only 1 suc
   assert.equal(bookings.length, 1);
 
   // Adjacent check-out/check-in date should succeed (Dec 23 -> Dec 25)
-  const adj = await fetch(`${baseUrl}/api/reservations`, {
+  const adj = await authFetch(`${baseUrl}/api/reservations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ customer_id: 2, room_no: 103, check_in: '2026-12-23', check_out: '2026-12-25' })
@@ -169,7 +195,7 @@ test('QA-PERF-01: Measure API response times across 50 requests', async () => {
   const t0 = performance.now();
   for (let i = 0; i < total; i++) {
     const start = performance.now();
-    const res = await fetch(`${baseUrl}/api/health`);
+    const res = await authFetch(`${baseUrl}/api/health`);
     const elapsed = performance.now() - start;
     timings.push(elapsed);
     if (!res.ok) errors++;

@@ -5,8 +5,10 @@
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
-    "test": "node --test tests/validators.test.js tests/api.test.js",
+    "test": "node --test tests/validators.test.js tests/api.test.js tests/rbac_auth.test.js",
     "db:setup": "node database/run_all_queries.js --setup",
-    "db:queries": "node database/run_all_queries.js"
+    "db:seed-auth": "node database/seed_auth.js",
+    "db:queries": "node database/run_all_queries.js",
+    "mongo:demo": "node mongodb/operations_demo.js"
   }
 }

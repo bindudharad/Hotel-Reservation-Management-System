@@ -12,9 +12,10 @@ async function getDashboardSummary(req, res, next) {
             WHEN rm.status <> 'Maintenance' AND EXISTS (
               SELECT 1 FROM Reservation r
               WHERE r.room_no = rm.room_no
-                AND r.status IN ('Confirmed', 'CheckedIn')
-                AND r.check_in <= CURDATE()
-                AND r.check_out > CURDATE()
+                AND (
+                  r.status = 'CheckedIn'
+                  OR (r.status = 'Confirmed' AND r.check_in <= CURDATE() AND r.check_out > CURDATE())
+                )
             ) THEN 1 ELSE 0
           END
         ) AS occupied_rooms
@@ -62,9 +63,10 @@ async function getDashboardSummary(req, res, next) {
                  WHEN rm.status <> 'Maintenance' AND EXISTS (
                    SELECT 1 FROM Reservation r
                    WHERE r.room_no = rm.room_no
-                     AND r.status IN ('Confirmed', 'CheckedIn')
-                     AND r.check_in <= CURDATE()
-                     AND r.check_out > CURDATE()
+                     AND (
+                       r.status = 'CheckedIn'
+                       OR (r.status = 'Confirmed' AND r.check_in <= CURDATE() AND r.check_out > CURDATE())
+                     )
                  ) THEN 1 ELSE 0
                END
              ) AS occupied_rooms,
@@ -73,9 +75,10 @@ async function getDashboardSummary(req, res, next) {
                  WHEN rm.status <> 'Maintenance' AND NOT EXISTS (
                    SELECT 1 FROM Reservation r
                    WHERE r.room_no = rm.room_no
-                     AND r.status IN ('Confirmed', 'CheckedIn')
-                     AND r.check_in <= CURDATE()
-                     AND r.check_out > CURDATE()
+                     AND (
+                       r.status = 'CheckedIn'
+                       OR (r.status = 'Confirmed' AND r.check_in <= CURDATE() AND r.check_out > CURDATE())
+                     )
                  ) THEN 1 ELSE 0
                END
              ) AS available_rooms

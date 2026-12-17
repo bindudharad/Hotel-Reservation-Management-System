@@ -4,77 +4,65 @@
 
 ---
 
-## 1. Overall 3-Tier Architecture
+## 1. Hybrid 3-Tier Architecture (MySQL 8.4 + MongoDB + RBAC)
 
 ```mermaid
 flowchart TB
     subgraph Presentation["Presentation Layer (frontend/)"]
-        HTML["index.html (6 SPA Sections)"]
-        CSS["css/styles.css (Design Tokens & Responsive Grid)"]
-        JS["js/api.js + js/app.js (HotelAPI & DOM Controllers)"]
+        PUB["index.html + home.js (Public Showcase)"]
+        AUTHUI["login.html + login.js (Owner / Customer / Register)"]
+        CUSTUI["customer.html + customer.js (Guest Portal)"]
+        OWNUI["owner.html + owner.js + app.js (Owner Portal & DBMS Ops)"]
+        APIJS["js/api.js (HTTP-only Cookie + X-CSRF-Token Client)"]
     end
 
     subgraph Application["Application Layer (backend/)"]
-        APP["src/app.js (CORS, Security Headers, Static Files)"]
-        ROUTES["src/routes/api.js (16 REST Endpoints)"]
-        CTRL["src/controllers/* (Room, Customer, Reservation, Report)"]
-        VAL["src/utils/validators.js"]
-        ERR["src/middleware/errorHandler.js"]
+        APP["src/app.js (CORS credentials, Security Headers)"]
+        AUTHMW["src/middleware/authMiddleware.js (HttpOnly Cookie, CSRF, Rate Limit, RBAC)"]
+        AUTHSVC["src/services/authService.js (MySQL app_users + bcryptjs + Sessions)"]
+        ROUTES["src/routes/api.js"]
+        CTRL["src/controllers/* (Auth, Public, CustomerPortal, Room, Customer, Reservation, Report, ServiceRequest, DbOps)"]
     end
 
-    subgraph Data["Data Layer (MySQL 8.0)"]
-        POOL["src/config/db.js (mysql2/promise + TLS Pool)"]
-        DB[("hotel_reservation_db\nRoomType | Room | Customer | Reservation | vw_customer_bill")]
+    subgraph Data["Hybrid Data Layer (Independent Connections)"]
+        POOL["src/config/db.js (mysql2/promise Pool on port 3307)"]
+        MDB["src/config/mongodb.js -> mongodb/connection.js (MongoClient on 27017)"]
+        MYSQL[("MySQL 8.4.13\nhotel_reservation_db\n(RoomType, Room, Customer, Reservation, app_users, vw_customer_bill)")]
+        MONGO[("MongoDB\nhotel_nosql_db\n(service_requests)")]
     end
 
-    JS -->|HTTP/JSON /api/*| APP
-    APP --> ROUTES --> CTRL
-    CTRL --> VAL
-    CTRL --> POOL --> DB
-    APP --> ERR
+    PUB & AUTHUI & CUSTUI & OWNUI --> APIJS -->|HTTP + Cookies + X-CSRF-Token| APP
+    APP --> AUTHMW --> ROUTES --> CTRL
+    CTRL --> AUTHSVC --> POOL --> MYSQL
+    CTRL --> POOL
+    CTRL --> MDB --> MONGO
 ```
 
 ---
 
-## 2. Layer Responsibilities
-1. **Frontend Architecture (`frontend/`):**
-   - Single-page multi-section layout (`section-dashboard`, `section-rooms`, `section-customers`, `section-reservations`, `section-billing`, `section-reports`) controlled by `switchSection()`.
-   - `frontend/js/api.js` wraps `fetch('/api/...')` with unified JSON error handling.
-2. **Backend Architecture (`backend/`):**
-   - `server.js` loads `backend/.env` and starts `app.js` on `PORT` (default `3000`).
-   - Controllers execute parameterized SQL queries via `pool.query()` or transactional `pool.getConnection()`.
-   - `errorHandler.js` maps unknown `/api/*` paths to `404` and database connectivity errors (`ECONNREFUSED`, `ER_ACCESS_DENIED_ERROR`) to `503` without leaking credentials.
-3. **Database Architecture (`database/`):**
-   - `InnoDB` engine with `utf8mb4_unicode_ci` collation, composite index `idx_res_room_dates` for overlap queries, and `vw_customer_bill` for standardized billing.
+## 2. Layer Responsibilities & Security Boundaries
+1. **Presentation Layer (`frontend/`):**
+   - `index.html` fetches ONLY safe public catalog & pricing via `GET /api/public/overview` (never calls `/api/dashboard`).
+   - `login.html` provides Customer Login, Owner Login, and Customer Registration. Dev autofill operates strictly when `DEMO_LOGIN_AUTOFILL=true` on localhost non-production.
+   - `customer.html` and `owner.html` authenticate using HTTP-only `gs_token` cookies via `/api/auth/me` (no `localStorage` auth token storage) and attach `X-CSRF-Token` from `gs_csrf` on all state-changing calls.
+2. **Application Layer (`backend/`):**
+   - `authService.js` persists and verifies user accounts in MySQL `app_users` using `bcryptjs` (`10` salt rounds) and manages server-side sessions with expiration and immediate logout revocation.
+   - `authMiddleware.js` enforces HTTP-only cookie verification (`401`), role-based access (`403`), double-submit CSRF checks (`403`), and login/register rate limiting (`429`).
+   - **Independent Database Lifecycles:** `db.js` (MySQL port `3307`) and `mongodb.js` (`hotel_nosql_db`) operate independently so unavailability of MongoDB does not disrupt MySQL reservations or billing.
+3. **Hybrid Data Layer (`database/` & `mongodb/`):**
+   - **MySQL 8.4 (`InnoDB`):** Owns core hotel entities (`RoomType`, `Room`, `Customer`, `Reservation`), persistent auth (`app_users`), billing view (`vw_customer_bill`), and isolated demo schema (`hotel_dbms_demo`).
+   - **MongoDB (`hotel_nosql_db`):** Owns `service_requests` with `$jsonSchema` validation and unique/compound indexes.
 
 ---
 
-## 3. Booking Transaction Data Flow
+## 3. Reservation Lifecycle State Machine
 
 ```mermaid
-sequenceDiagram
-    participant UI as Frontend (app.js)
-    participant API as reservationController.js
-    participant DB as MySQL 8.0 (InnoDB)
-
-    UI->>API: POST /api/reservations {customer_id, room_no, check_in, check_out}
-    API->>API: Validate IDs & check_out > check_in
-    API->>DB: BEGIN TRANSACTION
-    API->>DB: SELECT Customer WHERE customer_id = ?
-    API->>DB: SELECT Room WHERE room_no = ? FOR UPDATE
-    alt Room is Maintenance
-        API->>DB: ROLLBACK
-        API-->>UI: 409 Conflict
-    else Check Overlap
-        API->>DB: SELECT Reservation WHERE room_no = ? AND status <> 'Cancelled' AND check_in < ? AND check_out > ?
-        alt Overlap Found
-            API->>DB: ROLLBACK
-            API-->>UI: 409 Conflict
-        else Room Free
-            API->>DB: INSERT INTO Reservation ...
-            API->>DB: COMMIT
-            API->>DB: SELECT * FROM vw_customer_bill WHERE res_id = ?
-            API-->>UI: 201 Created + Bill Record
-        end
-    end
+stateDiagram-v2
+    [*] --> Confirmed : POST /api/reservations or /api/customer/reservations
+    Confirmed --> CheckedIn : PATCH /check-in (Room -> Occupied)
+    Confirmed --> Cancelled : PATCH /cancel
+    CheckedIn --> CheckedOut : PATCH /check-out (Room -> Available)
+    CheckedOut --> [*]
+    Cancelled --> [*]
 ```

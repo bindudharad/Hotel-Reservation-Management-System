@@ -1,0 +1,19 @@
+Query 10: View vw_customer_bill
+===============================
+
++--------+-------------+-----------------+------------+--------------------------+---------+--------------------+------------+------------+--------------+-----------------+------------+--------------------+
+| res_id | customer_id | customer_name   | phone      | email                    | room_no | type_name          | check_in   | check_out  | total_nights | price_per_night | total_bill | reservation_status |
++--------+-------------+-----------------+------------+--------------------------+---------+--------------------+------------+------------+--------------+-----------------+------------+--------------------+
+| 1      | 1           | Aarav Sharma    | 9845011223 | aarav.sharma@example.com | 101     | Standard           | 2026-11-02 | 2026-11-05 | 3            | 2500.00         | 7500.00    | CheckedOut         |
+| 2      | 2           | Priya Nair      | 9845022334 | priya.nair@example.com   | 201     | Deluxe             | 2026-11-10 | 2026-11-14 | 4            | 4000.00         | 16000.00   | CheckedOut         |
+| 3      | 3           | Rohan Verma     | 9845033445 | rohan.verma@example.com  | 301     | Executive Suite    | 2026-11-15 | 2026-11-20 | 5            | 6500.00         | 32500.00   | CheckedOut         |
+| 4      | 4           | Ananya Kulkarni | 9845044556 | ananya.k@example.com     | 401     | Presidential Suite | 2026-11-21 | 2026-11-28 | 7            | 7500.00         | 52500.00   | CheckedOut         |
+| 5      | 5           | Vikram Joshi    | 9845055667 | vikram.joshi@example.com | 204     | Deluxe             | 2026-12-10 | 2026-12-12 | 2            | 4000.00         | 8000.00    | CheckedOut         |
+| 6      | 1           | Aarav Sharma    | 9845011223 | aarav.sharma@example.com | 102     | Standard           | 2026-12-15 | 2026-12-18 | 3            | 2500.00         | 7500.00    | CheckedIn          |
+| 7      | 2           | Priya Nair      | 9845022334 | priya.nair@example.com   | 202     | Deluxe             | 2026-12-16 | 2026-12-19 | 3            | 4000.00         | 12000.00   | CheckedIn          |
+| 8      | 6           | Sneha Reddy     | 9845066778 | sneha.reddy@example.com  | 101     | Standard           | 2026-12-18 | 2026-12-21 | 3            | 2500.00         | 7500.00    | Cancelled          |
+| 9      | 3           | Rohan Verma     | 9845033445 | rohan.verma@example.com  | 302     | Executive Suite    | 2026-12-19 | 2026-12-23 | 4            | 6500.00         | 26000.00   | Confirmed          |
+| 10     | 1           | Aarav Sharma    | 9845011223 | aarav.sharma@example.com | 201     | Deluxe             | 2026-12-21 | 2026-12-24 | 3            | 4000.00         | 12000.00   | Confirmed          |
+| 11     | 7           | Karthik Rao     | 9845077889 | karthik.rao@example.com  | 301     | Executive Suite    | 2026-12-24 | 2026-12-26 | 2            | 6500.00         | 13000.00   | Confirmed          |
++--------+-------------+-----------------+------------+--------------------------+---------+--------------------+------------+------------+--------------+-----------------+------------+--------------------+
+(11 row(s))

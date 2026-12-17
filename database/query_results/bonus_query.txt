@@ -1,0 +1,17 @@
+Bonus Query: Free Rooms Between CURDATE()+2 and CURDATE()+5
+===========================================================
+
++---------+--------------------+-------+-----------------+-----------+
+| room_no | type_name          | floor | price_per_night | status    |
++---------+--------------------+-------+-----------------+-----------+
+| 101     | Standard           | 1     | 2500.00         | Available |
+| 102     | Standard           | 1     | 2500.00         | Available |
+| 103     | Standard           | 1     | 2500.00         | Available |
+| 201     | Deluxe             | 2     | 4000.00         | Available |
+| 203     | Deluxe             | 2     | 4000.00         | Available |
+| 204     | Deluxe             | 2     | 4000.00         | Available |
+| 301     | Executive Suite    | 3     | 6500.00         | Available |
+| 401     | Presidential Suite | 4     | 7500.00         | Available |
+| 402     | Presidential Suite | 4     | 7500.00         | Available |
++---------+--------------------+-------+-----------------+-----------+
+(9 row(s))

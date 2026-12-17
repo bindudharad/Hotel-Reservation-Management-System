@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guest Portal — GrandStay Hotel Reservation Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62.5..125,500..700&family=JetBrains+Mono:wght@400;500;600&family=Jost:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    body.auth-pending .app-shell { opacity: 0; pointer-events: none; }
+    .portal-logout-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--bone);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .portal-logout-btn:hover {
+      background: rgba(255, 106, 92, 0.14);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .explore-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .explore-card {
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .explore-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .explore-price {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      color: var(--ok);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="auth-pending">
+  <div class="ambient-guides" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <a href="index.html" class="brand-left" title="Back to GrandStay Home">
+          <svg viewBox="0 0 34 34" aria-hidden="true" class="brand-svg">
+            <line x1="6" y1="2" x2="28" y2="2" stroke="currentColor" stroke-width="1.6"></line>
+            <g>
+              <line x1="17" y1="2" x2="17" y2="19" stroke="#8B82F0" stroke-width="1.6"></line>
+              <path d="M17 19 L25 25 L17 33 L9 25 Z" fill="#4B3FD1"></path>
+            </g>
+          </svg>
+          <div class="brand-text">
+            <div class="brand-title">GrandStay</div>
+            <div class="brand-sub">Guest Portal</div>
+          </div>
+        </a>
+        <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" type="button" aria-label="Collapse Sidebar" title="Collapse Sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Customer Navigation">
+        <a class="nav-home-link" href="index.html">
+          <span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+          <span class="nav-label">Public Website</span>
+        </a>
+        <div class="nav-divider"></div>
+        <button class="nav-item active" data-section="dashboard" aria-current="page">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>
+          <span class="nav-label">Personal Dashboard</span>
+        </button>
+        <button class="nav-item" data-section="explore">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></span>
+          <span class="nav-label">Explore Rooms</span>
+        </button>
+        <button class="nav-item" data-section="book">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="14" x2="12" y2="18"/><line x1="10" y1="16" x2="14" y2="16"/></svg></span>
+          <span class="nav-label">Book a Room</span>
+        </button>
+        <button class="nav-item" data-section="reservations">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+          <span class="nav-label">My Reservations</span>
+        </button>
+        <button class="nav-item" data-section="invoices">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+          <span class="nav-label">My Invoices</span>
+        </button>
+        <button class="nav-item" data-section="service-requests">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+          <span class="nav-label">Service Requests</span>
+        </button>
+        <button class="nav-item" data-section="profile">
+          <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+          <span class="nav-label">My Profile</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-profile">
+          <div class="user-avatar" id="custAvatar">GU</div>
+          <div class="user-info">
+            <div class="user-name" id="custUserName">Guest</div>
+            <div class="user-role" id="custUserEmail">guest@grandstay.demo</div>
+          </div>
+        </div>
+        <button type="button" class="portal-logout-btn" id="custLogoutBtn">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+          <div>
+            <h1 id="pageTitle">Personal Dashboard</h1>
+            <p class="page-subtitle" id="pageSubtitle">Your upcoming stays, invoices, and guest requests</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-outline" id="custRefreshBtn">Refresh</button>
+          <button class="btn btn-primary" id="custQuickBookBtn">+ Book a Room</button>
+        </div>
+      </header>
+
+      <div id="loadingBar" class="loading-bar hidden" aria-hidden="true"></div>
+      <div id="alertBanner" class="alert-banner hidden"></div>
+
+      <main class="content">
+        <!-- 1. PERSONAL DASHBOARD -->
+        <section id="section-dashboard" class="page-section active">
+          <div class="welcome-banner">
+            <div class="welcome-content">
+              <div class="welcome-badge" id="custWelcomeDate">Welcome</div>
+              <h2 class="welcome-heading" id="custWelcomeHeading">Welcome back to GrandStay</h2>
+              <p class="welcome-text">Review your personal reservations, download stay invoices, and request room services anytime.</p>
+            </div>
+            <div class="welcome-visual">
+              <img src="assets/images/hero-suite.jpg" alt="GrandStay Suite" loading="lazy" />
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-top"><span class="kpi-label">My Total Bookings</span></div>
+              <div class="kpi-value" id="kpiMyTotal">—</div>
+            </div>
+            <div class="kpi-card kpi-info">
+              <div class="kpi-top"><span class="kpi-label">Active / Upcoming Stays</span></div>
+              <div class="kpi-value" id="kpiMyActive">—</div>
+            </div>
+            <div class="kpi-card kpi-success">
+              <div class="kpi-top"><span class="kpi-label">Completed Stays</span></div>
+              <div class="kpi-value" id="kpiMyCompleted">—</div>
+            </div>
+            <div class="kpi-card kpi-accent">
+              <div class="kpi-top"><span class="kpi-label">Total Stay Value</span></div>
+              <div class="kpi-value" id="kpiMySpent">—</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>My Recent Reservations</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Res ID</th><th>Room</th><th>Dates</th><th>Nights</th><th>Total</th><th>Status</th></tr>
+                </thead>
+                <tbody id="custRecentBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. EXPLORE ROOMS -->
+        <section id="section-explore" class="page-section">
+          <div class="card">
+            <div class="card-header wrap-header">
+              <h2>Explore Rooms &amp; Live Date Availability</h2>
+              <div class="filter-row">
+                <select id="exploreTypeFilter"><option value="">All Room Types</option></select>
+                <input type="date" id="exploreCheckIn" title="Check-in date" />
+                <input type="date" id="exploreCheckOut" title="Check-out date" />
+                <button type="button" class="btn btn-primary" id="exploreSearchBtn">Check Availability</button>
+                <button type="button" class="btn btn-ghost" id="exploreResetBtn">Reset</button>
+              </div>
+            </div>
+            <div id="exploreRoomsGrid" class="explore-grid"></div>
+          </div>
+        </section>
+
+        <!-- 3. BOOK A ROOM -->
+        <section id="section-book" class="page-section">
+          <div class="two-col-grid asymmetric">
+            <div class="card">
+              <div class="card-header"><h2>Book Your Stay</h2></div>
+              <form id="custBookForm" class="form-stack">
+                <div class="form-group">
+                  <label for="bookRoomType">Room Type (Optional Filter)</label>
+                  <select id="bookRoomType"><option value="">All Room Types</option></select>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="bookCheckIn">Check-In Date</label>
+                    <input type="date" id="bookCheckIn" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="bookCheckOut">Check-Out Date</label>
+                    <input type="date" id="bookCheckOut" required />
+                  </div>
+                </div>
+                <button type="button" class="btn btn-outline" id="bookFindFreeBtn">Find Available Rooms</button>
+                <div class="form-group">
+                  <label for="bookRoomSelect">Select Available Room</label>
+                  <select id="bookRoomSelect" required></select>
+                </div>
+                <div id="bookEstimateBox" class="estimate-box hidden"></div>
+                <button type="submit" class="btn btn-primary">Confirm Reservation</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2>Booking Policy</h2></div>
+              <div style="display:grid;gap:12px;color:var(--muted);font-size:14px;">
+                <p>1. Past-date bookings and invalid check-out dates are prevented automatically.</p>
+                <p>2. Live availability excludes rooms under Maintenance and any overlapping confirmed stays.</p>
+                <p>3. Confirmed reservations can be cancelled before check-in from <strong>My Reservations</strong>.</p>
+                <p>4. Itemized stay bills are generated immediately in <strong>My Invoices</strong>.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. MY RESERVATIONS -->
+        <section id="section-reservations" class="page-section">
+          <div class="card">
+            <div class="card-header"><h2>My Reservations</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Res ID</th><th>Room</th><th>Check-In</th><th>Check-Out</th><th>Nights</th><th>Total Bill</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody id="custReservationsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. MY INVOICES -->
+        <section id="section-invoices" class="page-section">
+          <div class="card">
+            <div class="card-header"><h2>My Stay Invoices</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Res ID</th><th>Room</th><th>Stay Dates</th><th>Nights</th><th>Rate / Night</th><th>Total Bill</th><th>Status</th><th>Invoice</th></tr>
+                </thead>
+                <tbody id="custInvoicesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. SERVICE REQUESTS -->
+        <section id="section-service-requests" class="page-section">
+          <div class="two-col-grid asymmetric">
+            <div class="card">
+              <div class="card-header"><h2>Submit Service Request</h2></div>
+              <form id="custSrForm" class="form-stack">
+                <div class="form-group">
+                  <label for="custSrResId">Select Your Reservation</label>
+                  <select id="custSrResId" required></select>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="custSrCategory">Category</label>
+                    <select id="custSrCategory" required>
+                      <option value="Housekeeping">Housekeeping</option>
+                      <option value="Room Service">Room Service</option>
+                      <option value="Maintenance">Maintenance</option>
+                      <option value="Concierge">Concierge</option>
+                      <option value="Laundry">Laundry</option>
+                      <option value="IT Support">IT Support</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="custSrPriority">Priority</label>
+                    <select id="custSrPriority" required>
+                      <option value="Low">Low</option>
+                      <option value="Medium" selected>Medium</option>
+                      <option value="High">High</option>
+                      <option value="Urgent">Urgent</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="custSrDescription">Request Details</label>
+                  <input type="text" id="custSrDescription" required minlength="3" maxlength="500" placeholder="e.g. Request for extra towels" />
+                </div>
+                <button type="submit" class="btn btn-primary">Send Request</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2>My Service Requests</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Request ID</th><th>Res / Room</th><th>Category</th><th>Description</th><th>Priority</th><th>Status</th></tr>
+                  </thead>
+                  <tbody id="custSrTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. MY PROFILE -->
+        <section id="section-profile" class="page-section">
+          <div class="card" style="max-width: 540px;">
+            <div class="card-header"><h2>My Guest Profile</h2></div>
+            <form id="custProfileForm" class="form-stack">
+              <div class="form-group">
+                <label for="profEmail">Email Address</label>
+                <input type="email" id="profEmail" disabled />
+              </div>
+              <div class="form-group">
+                <label for="profName">Full Name</label>
+                <input type="text" id="profName" required minlength="2" maxlength="100" />
+              </div>
+              <div class="form-group">
+                <label for="profPhone">Phone Number</label>
+                <input type="text" id="profPhone" required minlength="7" maxlength="15" />
+              </div>
+              <button type="submit" class="btn btn-primary">Save Profile</button>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Invoice Modal -->
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Invoice</h3>
+        <button class="modal-close" id="modalCloseBtn">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/customer.js"></script>
+</body>
+</html>
